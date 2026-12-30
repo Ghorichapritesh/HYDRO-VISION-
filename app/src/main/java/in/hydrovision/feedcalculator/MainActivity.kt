@@ -22,9 +22,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import kotlin.math.PI
 import kotlin.math.roundToInt
 
@@ -37,6 +39,10 @@ private val HvMuted = Color(0xFFA8ADB4)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        window.statusBarColor = android.graphics.Color.rgb(9, 10, 12)
+        window.navigationBarColor = android.graphics.Color.rgb(9, 10, 12)
+        window.decorView.systemUiVisibility = 0
         setContent { HydroVisionApp() }
     }
 }
@@ -47,7 +53,7 @@ private fun HydroVisionApp() {
     var operation by remember { mutableStateOf("VMC Milling") }
     var mode by remember { mutableStateOf("Automatic") }
     var material by remember { mutableStateOf("MS (Mild Steel)") }
-    var diameter by remember { mutableStateOf("32") }
+    var diameter by remember { mutableStateOf("50") }
     var vc by remember { mutableStateOf("160") }
     var teeth by remember { mutableStateOf("3") }
     var feedInput by remember { mutableStateOf("0.10") }
@@ -55,24 +61,42 @@ private fun HydroVisionApp() {
     var feedManual by remember { mutableStateOf("450") }
     var machineLimit by remember { mutableStateOf("8000") }
     var selectedTab by remember { mutableStateOf("Feed Rate") }
+    var resultRpm by remember { mutableIntStateOf(0) }
+    var resultFeed by remember { mutableDoubleStateOf(0.0) }
+    var hasCalculated by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+
+    // Tool Data
+    var toolDiameter by remember { mutableStateOf("10") }
+    var toolVc by remember { mutableStateOf("120") }
+    var toolFlutes by remember { mutableStateOf("4") }
+    var toolFz by remember { mutableStateOf("0.04") }
+    // G-code generator
+    var gcOperation by remember { mutableStateOf("Facing") }
+    var gcDiameter by remember { mutableStateOf("50") }
+    var gcDepth by remember { mutableStateOf("1") }
+    var gcFeed by remember { mutableStateOf("150") }
+    var gcRpm by remember { mutableStateOf("1000") }
+    var gcOutput by remember { mutableStateOf("") }
+    // Tap and clearance
+    var tapSize by remember { mutableStateOf("M10") }
+    // Settings
+    var defaultMaxRpm by remember { mutableStateOf("8000") }
+    var showMetric by remember { mutableStateOf(true) }
 
     val d = diameter.toDoubleOrNull() ?: 0.0
     val z = teeth.toIntOrNull() ?: 0
     val v = vc.toDoubleOrNull() ?: 0.0
-    val feedPerUnit = feedInput.toDoubleOrNull() ?: 0.0
+    val fpu = feedInput.toDoubleOrNull() ?: 0.0
     val limit = machineLimit.toIntOrNull() ?: 8000
-    val calculatedRpm = if (d > 0.0) (1000.0 * v / (PI * d)).roundToInt() else 0
-    val rpm = if (mode == "Automatic") calculatedRpm.coerceAtMost(limit) else (rpmManual.toIntOrNull() ?: 0)
-    val feedRate = when {
-        mode == "Manual" -> feedManual.toDoubleOrNull() ?: 0.0
-        operation == "VMC Milling" -> rpm * z * feedPerUnit
-        else -> rpm * feedPerUnit
-    }
+    val autoRpm = if (d > 0 && v > 0) (1000.0 * v / (PI * d)).roundToInt() else 0
+    val currentRpm = if (mode == "Automatic") autoRpm.coerceAtMost(limit.coerceAtLeast(0)) else (rpmManual.toIntOrNull() ?: 0)
+    val currentFeed = if (mode == "Manual") feedManual.toDoubleOrNull() ?: 0.0 else if (operation == "VMC Milling") currentRpm * z * fpu else currentRpm * fpu
 
     MaterialTheme(colorScheme = darkColorScheme(primary = HvRed, onPrimary = Color.White, background = HvBlack, surface = HvPanel, onSurface = Color.White, secondary = Color(0xFFBFC4CB))) {
         Scaffold(containerColor = HvBlack, topBar = {
             Column(Modifier.fillMaxWidth().background(HvBlack)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     HvLogoMark()
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f)) {
@@ -82,9 +106,7 @@ private fun HydroVisionApp() {
                         }
                         Text("PRECISION ENGINEERING", color = HvMuted, style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
                     }
-                    IconButton(onClick = { selectedTab = "Settings" }) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color.White)
-                    }
+                    IconButton(onClick = { selectedTab = "Settings" }) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color.White) }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf("Feed Rate", "Tool Data", "G-Code", "Tap & Clearance", "Settings").forEach { tab ->
@@ -96,7 +118,7 @@ private fun HydroVisionApp() {
                             else -> Icons.Default.Settings
                         }
                         Surface(onClick = { selectedTab = tab }, color = if (selectedTab == tab) HvRed else HvPanel, shape = RoundedCornerShape(9.dp), border = BorderStroke(1.dp, if (selectedTab == tab) HvRed else HvLine)) {
-                            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(tab, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
@@ -108,82 +130,170 @@ private fun HydroVisionApp() {
             }
         }) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (selectedTab == "Feed Rate") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("FEED RATE CALCULATOR", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                            Text("Calculate • Optimize • Machine Better", color = HvMuted, style = MaterialTheme.typography.bodySmall)
+                when (selectedTab) {
+                    "Feed Rate" -> {
+                        PageHeading("FEED RATE CALCULATOR", "Calculate • Optimize • Machine Better", "HV / 01")
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("VMC Milling", "CNC Turning").forEach { SelectTile(it, operation == it) { operation = it; hasCalculated = false } }
                         }
-                        Surface(color = Color(0xFF261013), shape = RoundedCornerShape(6.dp), border = BorderStroke(1.dp, HvRed)) {
-                            Text("HV / 01", color = HvRed, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Automatic", "Manual").forEach { item ->
+                                FilterChip(selected = mode == item, onClick = { mode = item; hasCalculated = false }, label = { Text(item) },
+                                    leadingIcon = if (mode == item) ({ Icon(Icons.Default.Speed, null, Modifier.size(16.dp)) }) else null,
+                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF3A171B), selectedLabelColor = Color.White))
+                            }
                         }
-                    }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("VMC Milling", "CNC Turning").forEach { item -> SelectTile(item, operation == item) { operation = item } }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Automatic", "Manual").forEach { item ->
-                            FilterChip(selected = mode == item, onClick = { mode = item }, label = { Text(item) },
-                                leadingIcon = if (mode == item) ({ Icon(Icons.Default.Speed, null, Modifier.size(16.dp)) }) else null,
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF3A171B), selectedLabelColor = Color.White))
-                        }
-                    }
-                    SectionHeader("INPUT PARAMETERS", "Set your cutting data")
-                    Surface(color = HvPanel, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, HvLine)) {
-                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            HvField("Material", material) { material = it }
+                        SectionHeader("INPUT PARAMETERS", "Set your cutting data")
+                        Panel {
+                            HvField("Material", material) { material = it; hasCalculated = false }
                             if (operation == "VMC Milling") {
-                                HvField("Cutter diameter (mm)", diameter) { diameter = it }
-                                HvField("Cutting speed Vc (m/min)", vc) { vc = it }
-                                HvField("Number of flutes / inserts (Z)", teeth) { teeth = it }
-                                HvField("Feed per tooth fz (mm/tooth)", feedInput) { feedInput = it }
+                                HvField("Cutter diameter (mm)", diameter) { diameter = it; hasCalculated = false }
+                                HvField("Cutting speed Vc (m/min)", vc) { vc = it; hasCalculated = false }
+                                HvField("Number of flutes / inserts (Z)", teeth) { teeth = it; hasCalculated = false }
+                                HvField("Feed per tooth fz (mm/tooth)", feedInput) { feedInput = it; hasCalculated = false }
                             } else {
-                                HvField("Workpiece diameter (mm)", diameter) { diameter = it }
-                                HvField("Cutting speed Vc (m/min)", vc) { vc = it }
-                                HvField("Feed per revolution (mm/rev)", feedInput) { feedInput = it }
+                                HvField("Workpiece diameter (mm)", diameter) { diameter = it; hasCalculated = false }
+                                HvField("Cutting speed Vc (m/min)", vc) { vc = it; hasCalculated = false }
+                                HvField("Feed per revolution (mm/rev)", feedInput) { feedInput = it; hasCalculated = false }
                             }
-                            HvField("Machine maximum RPM", machineLimit) { machineLimit = it }
+                            HvField("Machine maximum RPM", machineLimit) { machineLimit = it; hasCalculated = false }
                             if (mode == "Manual") {
-                                HvField("Manual spindle RPM", rpmManual) { rpmManual = it }
-                                HvField("Manual feed rate (mm/min)", feedManual) { feedManual = it }
+                                HvField("Manual spindle RPM", rpmManual) { rpmManual = it; hasCalculated = false }
+                                HvField("Manual feed rate (mm/min)", feedManual) { feedManual = it; hasCalculated = false }
                             }
-                            Button(onClick = { /* Values are calculated live from the entered parameters. */ }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = HvRed)) {
-                                Icon(Icons.Default.Calculate, null)
-                                Spacer(Modifier.width(9.dp))
-                                Text("CALCULATE", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Button(onClick = {
+                                focusManager.clearFocus()
+                                resultRpm = currentRpm
+                                resultFeed = currentFeed
+                                hasCalculated = true
+                            }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = HvRed)) {
+                                Icon(Icons.Default.Calculate, null); Spacer(Modifier.width(9.dp)); Text("CALCULATE", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                             }
                         }
-                    }
-                    SectionHeader("CALCULATION RESULTS", "Live calculated values")
-                    Surface(color = HvPanel, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, HvLine)) {
-                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ResultRow("Spindle speed", "$rpm RPM")
+                        SectionHeader("CALCULATION RESULTS", if (hasCalculated) "Calculated result" else "Press CALCULATE to update result")
+                        Panel {
+                            ResultRow("Spindle speed", "${if (hasCalculated) resultRpm else currentRpm} RPM")
                             HorizontalDivider(color = HvLine)
-                            ResultRow("Feed rate", "%.1f mm/min".format(feedRate))
+                            ResultRow("Feed rate", "%.1f mm/min".format(if (hasCalculated) resultFeed else currentFeed))
                             HorizontalDivider(color = HvLine)
-                            ResultRow(if (operation == "VMC Milling") "Feed per tooth" else "Feed per revolution", "$feedPerUnit mm/${if (operation == "VMC Milling") "tooth" else "rev"}")
+                            ResultRow(if (operation == "VMC Milling") "Feed per tooth" else "Feed per revolution", "$fpu mm/${if (operation == "VMC Milling") "tooth" else "rev"}")
                             HorizontalDivider(color = HvLine)
                             ResultRow("Cutting speed", "%.1f m/min".format(v))
                         }
+                        Text("NOTE  Automatic values are starting estimates. Verify tool-maker data, workholding, rigidity, coolant and machine limits before machining.", color = Color(0xFFFFC66D), style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("NOTE  Automatic values are starting estimates. Verify tool-maker data, workholding, rigidity, coolant and machine limits before machining.", color = Color(0xFFFFC66D), style = MaterialTheme.typography.bodySmall)
-                } else {
-                    SectionHeader(selectedTab.uppercase(), "Engineering reference module")
-                    Surface(color = HvPanel, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, HvLine)) {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(selectedTab, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("This module is planned for the next development phase. The current Feed Rate Calculator remains available.", color = HvMuted)
-                            OutlinedButton(onClick = { selectedTab = "Feed Rate" }, border = BorderStroke(1.dp, HvRed)) { Text("Back to Feed Rate", color = Color.White) }
+                    "Tool Data" -> {
+                        PageHeading("TOOL DATA CALCULATOR", "Milling tool speed and feed", "HV / 02")
+                        Panel {
+                            HvField("Tool diameter (mm)", toolDiameter) { toolDiameter = it }
+                            HvField("Cutting speed Vc (m/min)", toolVc) { toolVc = it }
+                            HvField("Number of flutes (Z)", toolFlutes) { toolFlutes = it }
+                            HvField("Feed per tooth fz (mm/tooth)", toolFz) { toolFz = it }
+                            val td = toolDiameter.toDoubleOrNull() ?: 0.0
+                            val tv = toolVc.toDoubleOrNull() ?: 0.0
+                            val tz = toolFlutes.toIntOrNull() ?: 0
+                            val tf = toolFz.toDoubleOrNull() ?: 0.0
+                            val trpm = if (td > 0 && tv > 0) (1000 * tv / (PI * td)).roundToInt() else 0
+                            ResultRow("Calculated RPM", "$trpm RPM")
+                            ResultRow("Feed rate", "%.1f mm/min".format(trpm * tz * tf))
+                            ResultRow("Chip load", "$tf mm/tooth")
+                            Text("Formula: RPM = (1000 × Vc) ÷ (π × D); Feed = RPM × Z × fz", color = HvMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    "G-Code" -> {
+                        PageHeading("G-CODE GENERATOR", "Basic Fanuc-style templates", "HV / 03")
+                        Panel {
+                            Text("Operation", color = HvMuted)
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                listOf("Facing", "Drilling", "Milling").forEach { SelectTile(it, gcOperation == it) { gcOperation = it } }
+                            }
+                            HvField("Diameter / X size (mm)", gcDiameter) { gcDiameter = it }
+                            HvField("Depth (mm)", gcDepth) { gcDepth = it }
+                            HvField("Feed (mm/min)", gcFeed) { gcFeed = it }
+                            HvField("Spindle RPM", gcRpm) { gcRpm = it }
+                            Button(onClick = {
+                                val depth = gcDepth.toDoubleOrNull() ?: 0.0
+                                val feed = gcFeed.toDoubleOrNull() ?: 0.0
+                                val rpm = gcRpm.toIntOrNull() ?: 0
+                                val size = gcDiameter.toDoubleOrNull() ?: 0.0
+                                gcOutput = when (gcOperation) {
+                                    "Facing" -> "O0100 (FACING - VERIFY OFFSETS)\nG21 G40 G99\nT0101\nG97 S$rpm M03\nG00 X${size + 2} Z2\nG01 Z0 F${"%.2f".format(feed / rpm.coerceAtLeast(1))}\nG01 X0\nG00 X${size + 5} Z5\nM05\nM30"
+                                    "Drilling" -> "O0101 (DRILLING - VERIFY DEPTH)\nG21 G17 G90 G94\nT0202\nS$rpm M03\nG00 X0 Y0 Z5\nG01 Z-${"%.2f".format(depth)} F${"%.1f".format(feed)}\nG00 Z10\nM05\nM30"
+                                    else -> "O0102 (MILLING TEMPLATE - VERIFY PATH)\nG21 G17 G90 G94\nT0303\nS$rpm M03\nG00 X0 Y0 Z5\nG01 Z-${"%.2f".format(depth)} F${"%.1f".format(feed)}\n(ADD VERIFIED XY TOOLPATH)\nG00 Z50\nM05\nM30"
+                                }
+                            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = HvRed)) { Text("GENERATE G-CODE") }
+                            if (gcOutput.isNotBlank()) {
+                                OutlinedTextField(value = gcOutput, onValueChange = { gcOutput = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp), label = { Text("Generated program") })
+                                OutlinedButton(onClick = { /* Copy handled by Android clipboard in next native integration. */ }, modifier = Modifier.fillMaxWidth()) { Text("Review code above and copy manually") }
+                            }
+                            Text("WARNING: Templates are examples only. Simulate, check tool offsets, clearances, workholding and machine-specific syntax before running.", color = Color(0xFFFFC66D), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    "Tap & Clearance" -> {
+                        PageHeading("TAP & CLEARANCE", "Metric coarse tap drill reference", "HV / 04")
+                        Panel {
+                            Text("Select metric thread", color = HvMuted)
+                            val tapSizes = listOf("M3","M4","M5","M6","M8","M10","M12","M14","M16","M18","M20","M22","M24")
+                            var expanded by remember { mutableStateOf(false) }
+                            ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
+                                OutlinedTextField(value = tapSize, onValueChange = {}, readOnly = true, label = { Text("Thread size") }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                                ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                    tapSizes.forEach { size -> DropdownMenuItem(text = { Text(size) }, onClick = { tapSize = size; expanded = false }) }
+                                }
+                            }
+                            val data = mapOf("M3" to Triple(0.5,2.5,3.2),"M4" to Triple(0.7,3.3,4.3),"M5" to Triple(0.8,4.2,5.3),"M6" to Triple(1.0,5.0,6.4),"M8" to Triple(1.25,6.8,8.4),"M10" to Triple(1.5,8.5,10.5),"M12" to Triple(1.75,10.2,13.0),"M14" to Triple(2.0,12.0,15.0),"M16" to Triple(2.0,14.0,17.0),"M18" to Triple(2.5,15.5,19.0),"M20" to Triple(2.5,17.5,21.0),"M22" to Triple(2.5,19.5,23.0),"M24" to Triple(3.0,21.0,25.0))
+                            val t = data[tapSize] ?: Triple(1.5,8.5,10.5)
+                            ResultRow("Thread pitch", "${t.first} mm")
+                            ResultRow("Tap drill (basic)", "${t.second} mm")
+                            ResultRow("Clearance drill (normal)", "${t.third} mm")
+                            Text("Reference values for metric coarse threads. Confirm fit class, material and applicable standard before production.", color = HvMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        SectionHeader("METRIC COARSE TAP DRILL CHART", "Basic reference sizes")
+                        Panel {
+                            Text("Size       Pitch       Tap drill       Clearance", color = Color.White, fontWeight = FontWeight.Bold)
+                            listOf("M3  0.5  2.5  3.2","M4  0.7  3.3  4.3","M5  0.8  4.2  5.3","M6  1.0  5.0  6.4","M8  1.25  6.8  8.4","M10  1.5  8.5  10.5","M12  1.75  10.2  13","M14  2.0  12  15","M16  2.0  14  17","M18  2.5  15.5  19","M20  2.5  17.5  21","M22  2.5  19.5  23","M24  3.0  21  25").forEach { Text(it, color = HvMuted, style = MaterialTheme.typography.bodyMedium) }
+                        }
+                    }
+                    else -> {
+                        PageHeading("SETTINGS", "Machine defaults and display", "HV / 05")
+                        Panel {
+                            HvField("Default machine maximum RPM", defaultMaxRpm) { defaultMaxRpm = it }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Metric units (mm, m/min)", color = Color.White)
+                                Switch(checked = showMetric, onCheckedChange = { showMetric = it })
+                            }
+                            Button(onClick = { machineLimit = defaultMaxRpm; hasCalculated = false }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = HvRed)) { Text("APPLY DEFAULT RPM TO FEED CALCULATOR") }
+                            Text("App version 1.1 • HYDRO VISION • Offline calculator", color = HvMuted, style = MaterialTheme.typography.bodySmall)
+                            Text("Settings are local to this app session in this build. Machine values must be checked against the actual machine specification.", color = Color(0xFFFFC66D), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Text("HYDRO VISION", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-                    Text("  •  CNC & VMC ENGINEERING", color = HvMuted, style = MaterialTheme.typography.labelSmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    Text("HYDRO VISION  •  CNC & VMC ENGINEERING", color = HvMuted, style = MaterialTheme.typography.labelSmall)
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun PageHeading(title: String, subtitle: String, code: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+            Text(subtitle, color = HvMuted, style = MaterialTheme.typography.bodySmall)
+        }
+        Surface(color = Color(0xFF261013), shape = RoundedCornerShape(6.dp), border = BorderStroke(1.dp, HvRed)) {
+            Text(code, color = HvRed, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    Surface(color = HvPanel, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, HvLine)) {
+        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(11.dp), content = content)
     }
 }
 
