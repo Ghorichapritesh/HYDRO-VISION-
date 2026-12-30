@@ -1,4 +1,4 @@
-package in.hydrovision.feedcalculator
+package `in`.hydrovision.feedcalculator
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
