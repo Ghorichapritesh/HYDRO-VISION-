@@ -7,3 +7,6 @@ GitHub Actions runs the Android Gradle build on every push to main and on manual
 
 ## Safety
 Automatic cutting values are starting estimates only. Verify the insert/tool manufacturer's data and machine/workholding limits before machining. This first build is a basic calculator, not a validated manufacturer cutting database.
+
+## Build trigger
+A fresh push to the main branch triggers a new Android APK build.
