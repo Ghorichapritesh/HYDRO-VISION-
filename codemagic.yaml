@@ -1,0 +1,19 @@
+workflows:
+  hydro-vision-android:
+    name: HYDRO VISION Android APK
+    max_build_duration: 60
+    instance_type: linux_x2
+    environment:
+      vars:
+        PACKAGE_NAME: "in.hydrovision.feedcalculator"
+      java: 17
+    scripts:
+      - name: Prepare Gradle wrapper
+        script: |
+          gradle wrapper --gradle-version 8.9
+      - name: Build debug APK
+        script: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+    artifacts:
+      - app/build/outputs/apk/debug/*.apk
