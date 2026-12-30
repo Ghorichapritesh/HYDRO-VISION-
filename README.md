@@ -1,12 +1,12 @@
 # HYDRO VISION Feed Calculator
 
-Offline Android app starter for VMC milling and CNC turning calculations.
+Offline Android app for basic VMC milling and CNC turning calculations.
 
 ## Build
-GitHub Actions runs the Android Gradle build on every push to main and on manual workflow dispatch. Open the Actions tab and download the `HYDRO-VISION-Feed-Calculator-APK` artifact after a successful run.
+A push to main starts the GitHub Actions Android APK workflow. After a successful run, download the `HYDRO-VISION-Feed-Calculator-APK` artifact from the run summary.
 
 ## Safety
-Automatic cutting values are starting estimates only. Verify the insert/tool manufacturer's data and machine/workholding limits before machining. This first build is a basic calculator, not a validated manufacturer cutting database.
+Automatic cutting values are starting estimates only. Verify tool-maker data, workholding, rigidity, coolant and machine limits before machining. This app is a basic calculator and not a validated manufacturer cutting database.
 
-## Build trigger
-A fresh push to the main branch triggers a new Android APK build.
+## Clean build
+This commit triggers one fresh build after previous queued runs were cancelled.
