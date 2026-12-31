@@ -32,11 +32,11 @@ import androidx.core.view.WindowCompat
 import kotlin.math.PI
 import kotlin.math.roundToInt
 
-private val HvRed = Color(0xFFB94B52)
-private val HvBlack = Color(0xFF080D13)
-private val HvPanel = Color(0xFF151E27)
-private val HvLine = Color(0xFF3A4B5A)
-private val HvMuted = Color(0xFFAAB8C5)
+private val HvRed = Color(0xFFE12D38)
+private val HvBlack = Color(0xFF070A0F)
+private val HvPanel = Color(0xFF111923)
+private val HvLine = Color(0xFF46596D)
+private val HvMuted = Color(0xFFB7C2CE)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,7 +98,7 @@ private fun HydroVisionApp() {
     MaterialTheme(colorScheme = darkColorScheme(primary = HvRed, onPrimary = Color.White, background = HvBlack, surface = HvPanel, onSurface = Color.White, secondary = Color(0xFFBFC4CB))) {
         Scaffold(containerColor = HvBlack, topBar = {
             Column(Modifier.fillMaxWidth().background(HvBlack).statusBarsPadding()) {
-                Row(Modifier.fillMaxWidth().background(Color(0xFF101923)).padding(horizontal = 18.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().background(Color(0xFF101923)).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     HvLogoMark()
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f)) {
@@ -181,7 +181,7 @@ private fun HydroVisionApp() {
                                 resultRpm = currentRpm
                                 resultFeed = currentFeed
                                 hasCalculated = true
-                            }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF873B43))) {
+                            }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB51F2B))) {
                                 Icon(Icons.Default.Calculate, null); Spacer(Modifier.width(9.dp)); Text("CALCULATE", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                             }
                         }
@@ -333,7 +333,7 @@ private fun PageHeading(title: String, subtitle: String, code: String) {
 
 @Composable
 private fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = HvPanel, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, HvLine)) {
+    Surface(color = HvPanel, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, HvLine), shadowElevation = 5.dp) {
         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(11.dp), content = content)
     }
 }
@@ -343,13 +343,13 @@ private fun HvLogoMark() {
     Image(
         painter = painterResource(id = R.drawable.ic_hv_mark),
         contentDescription = "HYDRO VISION logo",
-        modifier = Modifier.size(68.dp)
+        modifier = Modifier.size(58.dp)
     )
 }
 
 @Composable
 private fun SelectTile(text: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = if (selected) Color(0xFF4A2B32) else Color(0xFF17232E), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, if (selected) Color(0xFFB85A62) else HvLine)) {
+    Surface(onClick = onClick, color = if (selected) Color(0xFF7E1E28) else Color(0xFF17232E), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, if (selected) Color(0xFFB85A62) else HvLine)) {
         Text(text, color = Color.White, modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp), fontWeight = FontWeight.SemiBold)
     }
 }
@@ -365,7 +365,7 @@ private fun SectionHeader(title: String, subtitle: String) {
 @Composable
 private fun HvField(label: String, value: String, onValue: (String) -> Unit) {
     OutlinedTextField(value = value, onValueChange = onValue, label = { Text(label) }, singleLine = true,
-        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(7.dp),
+        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = HvRed, focusedLabelColor = HvRed, cursorColor = HvRed,
             unfocusedBorderColor = HvLine, unfocusedLabelColor = HvMuted, unfocusedTextColor = Color.White, focusedTextColor = Color.White))
 }
