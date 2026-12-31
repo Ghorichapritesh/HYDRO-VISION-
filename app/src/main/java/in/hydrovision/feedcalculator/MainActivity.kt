@@ -232,7 +232,7 @@ private fun HydroVisionApp() {
                                 val rpm = gcRpm.toIntOrNull() ?: 0
                                 val size = gcDiameter.toDoubleOrNull() ?: 0.0
                                 gcOutput = when (gcOperation) {
-                                    "Facing" -> "O0100 (FACING - VERIFY OFFSETS)
+                                    "Facing" -> """O0100 (FACING - VERIFY OFFSETS)
 G21 G40 G99
 T0101
 G97 S$rpm M03
@@ -241,8 +241,8 @@ G01 Z0 F${"%.2f".format(feed / rpm.coerceAtLeast(1))}
 G01 X0
 G00 X${size + 5} Z5
 M05
-M30"
-                                    "Drilling" -> "O0101 (DRILLING - VERIFY DEPTH)
+M30"""
+                                    "Drilling" -> """O0101 (DRILLING - VERIFY DEPTH)
 G21 G17 G90 G94
 T0202
 S$rpm M03
@@ -250,8 +250,8 @@ G00 X0 Y0 Z5
 G01 Z-${"%.2f".format(depth)} F${"%.1f".format(feed)}
 G00 Z10
 M05
-M30"
-                                    else -> "O0102 (MILLING TEMPLATE - VERIFY PATH)
+M30"""
+                                    else -> """O0102 (MILLING TEMPLATE - VERIFY PATH)
 G21 G17 G90 G94
 T0303
 S$rpm M03
@@ -260,7 +260,7 @@ G01 Z-${"%.2f".format(depth)} F${"%.1f".format(feed)}
 (ADD VERIFIED XY TOOLPATH)
 G00 Z50
 M05
-M30"
+M30"""
                                 }
                             }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = HvRed)) { Text("GENERATE G-CODE") }
                             if (gcOutput.isNotBlank()) {
