@@ -348,20 +348,22 @@ M30"""
 @Composable
 private fun PageHeading(title: String, subtitle: String, code: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.4.sp)
+        Box(Modifier.width(8.dp).height(48.dp).background(Brush.horizontalGradient(listOf(Color(0xFFFF4652), Color(0xFF8E101B))), RoundedCornerShape(3.dp)))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.3.sp)
             Text(subtitle, color = HvMuted, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         }
-        Surface(color = Color(0xFF261013), shape = RoundedCornerShape(6.dp), border = BorderStroke(1.dp, HvRed)) {
-            Text(code, color = HvRed, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        Surface(color = Color(0xFF1B0C11), shape = RoundedCornerShape(9.dp), border = BorderStroke(1.5.dp, HvRed)) {
+            Text(code, color = HvRed, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
 
 @Composable
 private fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = Color(0xFF121B25), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.2.dp, HvLine), shadowElevation = 7.dp) {
-        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(11.dp), content = content)
+    Surface(color = Color.Transparent, shape = RoundedCornerShape(20.dp), border = BorderStroke(1.4.dp, HvLine), shadowElevation = 8.dp) {
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF18232F), Color(0xFF0A1017)))).padding(14.dp), verticalArrangement = Arrangement.spacedBy(13.dp), content = content)
     }
 }
 
@@ -376,8 +378,12 @@ private fun HvLogoMark() {
 
 @Composable
 private fun SelectTile(text: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = if (selected) Color(0xFF7E1E28) else Color(0xFF17232E), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, if (selected) Color(0xFFB85A62) else HvLine)) {
-        Text(text, color = Color.White, modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp), fontWeight = FontWeight.SemiBold)
+    Surface(onClick = onClick, color = Color.Transparent, shape = RoundedCornerShape(16.dp), border = BorderStroke(if (selected) 2.dp else 1.4.dp, if (selected) Color(0xFFFF4652) else HvLine), shadowElevation = if (selected) 7.dp else 2.dp) {
+        Row(Modifier.fillMaxWidth().height(88.dp).background(if (selected) Brush.linearGradient(listOf(Color(0xFFB92330), Color(0xFF3B1119), Color(0xFF101923))) else Brush.linearGradient(listOf(Color(0xFF24313E), Color(0xFF0B1119)))).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Icon(if (text == "VMC Milling") Icons.Default.Build else Icons.Default.Speed, null, tint = Color.White, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.width(9.dp))
+            Text(text, color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 
