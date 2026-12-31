@@ -97,16 +97,16 @@ private fun HydroVisionApp() {
 
     MaterialTheme(colorScheme = darkColorScheme(primary = HvRed, onPrimary = Color.White, background = HvBlack, surface = HvPanel, onSurface = Color.White, secondary = Color(0xFFBFC4CB))) {
         Scaffold(containerColor = HvBlack, topBar = {
-            Column(Modifier.fillMaxWidth().background(HvBlack)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxWidth().background(HvBlack).statusBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     HvLogoMark()
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("HYDRO ", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
-                            Text("VISION", color = HvRed, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
+                            Text("HYDRO ", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 25.sp, letterSpacing = 0.5.sp)
+                            Text("VISION", color = HvRed, fontWeight = FontWeight.ExtraBold, fontSize = 25.sp, letterSpacing = 0.5.sp)
                         }
-                        Text("PRECISION ENGINEERING", color = HvMuted, style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
+                        Text("PRECISION ENGINEERING", color = HvMuted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.1.sp)
                     }
                     IconButton(onClick = { selectedTab = "Settings" }) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color.White) }
                 }
@@ -304,7 +304,7 @@ private fun HvLogoMark() {
     Image(
         painter = painterResource(id = R.drawable.ic_hv_mark),
         contentDescription = "HYDRO VISION logo",
-        modifier = Modifier.size(48.dp)
+        modifier = Modifier.size(58.dp)
     )
 }
 
