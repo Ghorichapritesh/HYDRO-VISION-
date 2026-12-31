@@ -24,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -148,14 +149,23 @@ private fun HydroVisionApp() {
                 when (selectedTab) {
                     "Feed Rate" -> {
                         PageHeading("FEED RATE CALCULATOR", "Calculate • Optimize • Machine Better", "HV / 01")
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("VMC Milling", "CNC Turning").forEach { SelectTile(it, operation == it) { operation = it; hasCalculated = false } }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf("VMC Milling", "CNC Turning").forEach { item ->
+                                Box(Modifier.weight(1f)) { SelectTile(item, operation == item) { operation = item; hasCalculated = false } }
+                            }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             listOf("Automatic", "Manual").forEach { item ->
-                                FilterChip(selected = mode == item, onClick = { mode = item; hasCalculated = false }, label = { Text(item) },
-                                    leadingIcon = if (mode == item) ({ Icon(Icons.Default.Speed, null, Modifier.size(16.dp)) }) else null,
-                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF4B2B31), selectedLabelColor = Color.White))
+                                Surface(onClick = { mode = item; hasCalculated = false }, modifier = Modifier.weight(1f).height(66.dp), color = Color.Transparent, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.5.dp, if (mode == item) HvRed else HvLine)) {
+                                    Row(Modifier.background(if (mode == item) Brush.verticalGradient(listOf(Color(0xFFB51F2B), Color(0xFF4B1119))) else Brush.verticalGradient(listOf(Color(0xFF1A2733), Color(0xFF0C121A)))).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                        Icon(if (item == "Automatic") Icons.Default.Speed else Icons.Default.Tune, null, tint = Color.White, modifier = Modifier.size(23.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Column {
+                                            Text(item, color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+                                            Text(if (item == "Automatic") "From cutting data" else "Direct RPM & feed", color = Color(0xFFD5DCE4), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
                             }
                         }
                         SectionHeader("INPUT PARAMETERS", "Set your cutting data")
