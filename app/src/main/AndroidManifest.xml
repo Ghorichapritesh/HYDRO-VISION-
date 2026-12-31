@@ -2,7 +2,7 @@
     <application
         android:allowBackup="true"
         android:label="HYDRO VISION Feed Calculator"
-        android:supportsRtl="true"
+        android:supportsRtl="true"\n        android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:name=".MainActivity"
