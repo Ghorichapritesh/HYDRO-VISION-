@@ -110,24 +110,6 @@ private fun HydroVisionApp() {
                     }
                     IconButton(onClick = { selectedTab = "Settings" }) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color.White) }
                 }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("Feed Rate", "Tool Data", "G-Code", "Tap & Clearance", "Settings").forEach { tab ->
-                        val icon = when (tab) {
-                            "Feed Rate" -> Icons.Default.Calculate
-                            "Tool Data" -> Icons.Default.Build
-                            "G-Code" -> Icons.Default.Code
-                            "Tap & Clearance" -> Icons.Default.Tune
-                            else -> Icons.Default.Settings
-                        }
-                        Surface(onClick = { selectedTab = tab }, color = if (selectedTab == tab) Color(0xFF552B32) else Color(0xFF17232E), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, if (selectedTab == tab) Color(0xFFB85A62) else HvLine)) {
-                            Row(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(tab, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                }
                 HorizontalDivider(color = HvLine)
             }
         }, bottomBar = {
@@ -322,8 +304,8 @@ M30"""
 private fun PageHeading(title: String, subtitle: String, code: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-            Text(subtitle, color = HvMuted, style = MaterialTheme.typography.bodySmall)
+            Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.4.sp)
+            Text(subtitle, color = HvMuted, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         }
         Surface(color = Color(0xFF261013), shape = RoundedCornerShape(6.dp), border = BorderStroke(1.dp, HvRed)) {
             Text(code, color = HvRed, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -333,7 +315,7 @@ private fun PageHeading(title: String, subtitle: String, code: String) {
 
 @Composable
 private fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = HvPanel, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, HvLine), shadowElevation = 5.dp) {
+    Surface(color = Color(0xFF121B25), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.2.dp, HvLine), shadowElevation = 7.dp) {
         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(11.dp), content = content)
     }
 }
