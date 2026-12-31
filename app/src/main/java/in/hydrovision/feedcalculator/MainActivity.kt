@@ -32,11 +32,11 @@ import androidx.core.view.WindowCompat
 import kotlin.math.PI
 import kotlin.math.roundToInt
 
-private val HvRed = Color(0xFFE5232E)
-private val HvBlack = Color(0xFF090A0C)
-private val HvPanel = Color(0xFF141619)
-private val HvLine = Color(0xFF34383E)
-private val HvMuted = Color(0xFFA8ADB4)
+private val HvRed = Color(0xFFB94B52)
+private val HvBlack = Color(0xFF080D13)
+private val HvPanel = Color(0xFF151E27)
+private val HvLine = Color(0xFF3A4B5A)
+private val HvMuted = Color(0xFFAAB8C5)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,10 +103,10 @@ private fun HydroVisionApp() {
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("HYDRO ", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 25.sp, letterSpacing = 0.5.sp)
+                            Text("HYDRO ", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, letterSpacing = 0.4.sp)
                             Text("VISION", color = HvRed, fontWeight = FontWeight.ExtraBold, fontSize = 25.sp, letterSpacing = 0.5.sp)
                         }
-                        Text("PRECISION ENGINEERING", color = HvMuted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.1.sp)
+                        Text("PRECISION ENGINEERING", color = HvMuted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.7.sp)
                     }
                     IconButton(onClick = { selectedTab = "Settings" }) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color.White) }
                 }
@@ -119,7 +119,7 @@ private fun HydroVisionApp() {
                             "Tap & Clearance" -> Icons.Default.Tune
                             else -> Icons.Default.Settings
                         }
-                        Surface(onClick = { selectedTab = tab }, color = if (selectedTab == tab) HvRed else HvPanel, shape = RoundedCornerShape(9.dp), border = BorderStroke(1.dp, if (selectedTab == tab) HvRed else HvLine)) {
+                        Surface(onClick = { selectedTab = tab }, color = if (selectedTab == tab) Color(0xFF552B32) else Color(0xFF17232E), shape = RoundedCornerShape(9.dp), border = BorderStroke(1.dp, if (selectedTab == tab) Color(0xFFB85A62) else HvLine)) {
                             Row(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -142,7 +142,7 @@ private fun HydroVisionApp() {
                             listOf("Automatic", "Manual").forEach { item ->
                                 FilterChip(selected = mode == item, onClick = { mode = item; hasCalculated = false }, label = { Text(item) },
                                     leadingIcon = if (mode == item) ({ Icon(Icons.Default.Speed, null, Modifier.size(16.dp)) }) else null,
-                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF3A171B), selectedLabelColor = Color.White))
+                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF4B2B31), selectedLabelColor = Color.White))
                             }
                         }
                         SectionHeader("INPUT PARAMETERS", "Set your cutting data")
@@ -168,7 +168,7 @@ private fun HydroVisionApp() {
                                 resultRpm = currentRpm
                                 resultFeed = currentFeed
                                 hasCalculated = true
-                            }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = HvRed)) {
+                            }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF873B43))) {
                                 Icon(Icons.Default.Calculate, null); Spacer(Modifier.width(9.dp)); Text("CALCULATE", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                             }
                         }
@@ -304,7 +304,7 @@ private fun HvLogoMark() {
     Image(
         painter = painterResource(id = R.drawable.ic_hv_mark),
         contentDescription = "HYDRO VISION logo",
-        modifier = Modifier.size(58.dp)
+        modifier = Modifier.size(64.dp)
     )
 }
 
