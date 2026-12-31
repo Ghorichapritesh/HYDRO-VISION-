@@ -17,7 +17,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.*
+import androidx.compose.material3.*\nimport androidx.compose.foundation.Image\nimport androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -299,14 +299,11 @@ private fun Panel(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun HvLogoMark() {
-    Surface(color = Color.Transparent, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, HvRed)) {
-        Box(Modifier.size(width = 43.dp, height = 39.dp), contentAlignment = Alignment.Center) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("H", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
-                Text("V", color = HvRed, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
-            }
-        }
-    }
+    Image(
+        painter = painterResource(id = R.drawable.ic_hv_mark),
+        contentDescription = "HYDRO VISION logo",
+        modifier = Modifier.size(48.dp)
+    )
 }
 
 @Composable
