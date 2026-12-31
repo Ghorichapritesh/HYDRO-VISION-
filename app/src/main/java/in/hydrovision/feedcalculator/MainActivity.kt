@@ -130,7 +130,20 @@ private fun HydroVisionApp() {
                 }
                 HorizontalDivider(color = HvLine)
             }
-        }, bottomBar = {\n            Row(Modifier.fillMaxWidth().background(Color(0xFF101923)).navigationBarsPadding().padding(horizontal = 4.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {\n                listOf("Home", "Calculator", "Tools", "Charts", "Library").forEachIndexed { index, item ->\n                    val target = when (item) { "Tools" -> "Tool Data"; "Charts" -> "G-Code"; "Library" -> "Tap & Clearance"; else -> "Feed Rate" }\n                    val active = (item == "Calculator" && selectedTab == "Feed Rate") || (item == "Tools" && selectedTab == "Tool Data") || (item == "Charts" && selectedTab == "G-Code") || (item == "Library" && selectedTab == "Tap & Clearance")\n                    Surface(onClick = { selectedTab = target }, color = if (active) Color(0xFF35262D) else Color.Transparent, shape = RoundedCornerShape(12.dp)) {\n                        Column(Modifier.width(66.dp).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {\n                            Text(listOf("⌂", "▦", "⚒", "▥", "▤")[index], color = if (active) Color(0xFFD17A80) else HvMuted, fontSize = 20.sp)\n                            Text(item, color = if (active) Color(0xFFD17A80) else HvMuted, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)\n                        }\n                    }\n                }\n            }\n        }) { padding ->
+        }, bottomBar = {
+            Row(Modifier.fillMaxWidth().background(Color(0xFF101923)).navigationBarsPadding().padding(horizontal = 4.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                listOf("Home", "Calculator", "Tools", "Charts", "Library").forEachIndexed { index, item ->
+                    val target = when (item) { "Tools" -> "Tool Data"; "Charts" -> "G-Code"; "Library" -> "Tap & Clearance"; else -> "Feed Rate" }
+                    val active = (item == "Calculator" && selectedTab == "Feed Rate") || (item == "Tools" && selectedTab == "Tool Data") || (item == "Charts" && selectedTab == "G-Code") || (item == "Library" && selectedTab == "Tap & Clearance")
+                    Surface(onClick = { selectedTab = target }, color = if (active) Color(0xFF35262D) else Color.Transparent, shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.width(66.dp).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(listOf("⌂", "▦", "⚒", "▥", "▤")[index], color = if (active) Color(0xFFD17A80) else HvMuted, fontSize = 20.sp)
+                            Text(item, color = if (active) Color(0xFFD17A80) else HvMuted, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+        }) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (selectedTab) {
                     "Feed Rate" -> {
@@ -219,9 +232,35 @@ private fun HydroVisionApp() {
                                 val rpm = gcRpm.toIntOrNull() ?: 0
                                 val size = gcDiameter.toDoubleOrNull() ?: 0.0
                                 gcOutput = when (gcOperation) {
-                                    "Facing" -> "O0100 (FACING - VERIFY OFFSETS)\nG21 G40 G99\nT0101\nG97 S$rpm M03\nG00 X${size + 2} Z2\nG01 Z0 F${"%.2f".format(feed / rpm.coerceAtLeast(1))}\nG01 X0\nG00 X${size + 5} Z5\nM05\nM30"
-                                    "Drilling" -> "O0101 (DRILLING - VERIFY DEPTH)\nG21 G17 G90 G94\nT0202\nS$rpm M03\nG00 X0 Y0 Z5\nG01 Z-${"%.2f".format(depth)} F${"%.1f".format(feed)}\nG00 Z10\nM05\nM30"
-                                    else -> "O0102 (MILLING TEMPLATE - VERIFY PATH)\nG21 G17 G90 G94\nT0303\nS$rpm M03\nG00 X0 Y0 Z5\nG01 Z-${"%.2f".format(depth)} F${"%.1f".format(feed)}\n(ADD VERIFIED XY TOOLPATH)\nG00 Z50\nM05\nM30"
+                                    "Facing" -> "O0100 (FACING - VERIFY OFFSETS)
+G21 G40 G99
+T0101
+G97 S$rpm M03
+G00 X${size + 2} Z2
+G01 Z0 F${"%.2f".format(feed / rpm.coerceAtLeast(1))}
+G01 X0
+G00 X${size + 5} Z5
+M05
+M30"
+                                    "Drilling" -> "O0101 (DRILLING - VERIFY DEPTH)
+G21 G17 G90 G94
+T0202
+S$rpm M03
+G00 X0 Y0 Z5
+G01 Z-${"%.2f".format(depth)} F${"%.1f".format(feed)}
+G00 Z10
+M05
+M30"
+                                    else -> "O0102 (MILLING TEMPLATE - VERIFY PATH)
+G21 G17 G90 G94
+T0303
+S$rpm M03
+G00 X0 Y0 Z5
+G01 Z-${"%.2f".format(depth)} F${"%.1f".format(feed)}
+(ADD VERIFIED XY TOOLPATH)
+G00 Z50
+M05
+M30"
                                 }
                             }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = HvRed)) { Text("GENERATE G-CODE") }
                             if (gcOutput.isNotBlank()) {
