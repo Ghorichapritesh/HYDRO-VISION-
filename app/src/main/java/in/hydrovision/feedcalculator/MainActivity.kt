@@ -98,13 +98,13 @@ private fun HydroVisionApp() {
     MaterialTheme(colorScheme = darkColorScheme(primary = HvRed, onPrimary = Color.White, background = HvBlack, surface = HvPanel, onSurface = Color.White, secondary = Color(0xFFBFC4CB))) {
         Scaffold(containerColor = HvBlack, topBar = {
             Column(Modifier.fillMaxWidth().background(HvBlack).statusBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().background(Color(0xFF101923)).padding(horizontal = 18.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
                     HvLogoMark()
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("HYDRO ", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, letterSpacing = 0.4.sp)
-                            Text("VISION", color = HvRed, fontWeight = FontWeight.ExtraBold, fontSize = 25.sp, letterSpacing = 0.5.sp)
+                            Text("HYDRO ", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, letterSpacing = 0.3.sp)
+                            Text("VISION", color = HvRed, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, letterSpacing = 0.3.sp)
                         }
                         Text("PRECISION ENGINEERING", color = HvMuted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.7.sp)
                     }
@@ -119,7 +119,7 @@ private fun HydroVisionApp() {
                             "Tap & Clearance" -> Icons.Default.Tune
                             else -> Icons.Default.Settings
                         }
-                        Surface(onClick = { selectedTab = tab }, color = if (selectedTab == tab) Color(0xFF552B32) else Color(0xFF17232E), shape = RoundedCornerShape(9.dp), border = BorderStroke(1.dp, if (selectedTab == tab) Color(0xFFB85A62) else HvLine)) {
+                        Surface(onClick = { selectedTab = tab }, color = if (selectedTab == tab) Color(0xFF552B32) else Color(0xFF17232E), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, if (selectedTab == tab) Color(0xFFB85A62) else HvLine)) {
                             Row(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -130,7 +130,7 @@ private fun HydroVisionApp() {
                 }
                 HorizontalDivider(color = HvLine)
             }
-        }) { padding ->
+        }, bottomBar = {\n            Row(Modifier.fillMaxWidth().background(Color(0xFF101923)).navigationBarsPadding().padding(horizontal = 4.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {\n                listOf("Home", "Calculator", "Tools", "Charts", "Library").forEachIndexed { index, item ->\n                    val target = when (item) { "Tools" -> "Tool Data"; "Charts" -> "G-Code"; "Library" -> "Tap & Clearance"; else -> "Feed Rate" }\n                    val active = (item == "Calculator" && selectedTab == "Feed Rate") || (item == "Tools" && selectedTab == "Tool Data") || (item == "Charts" && selectedTab == "G-Code") || (item == "Library" && selectedTab == "Tap & Clearance")\n                    Surface(onClick = { selectedTab = target }, color = if (active) Color(0xFF35262D) else Color.Transparent, shape = RoundedCornerShape(12.dp)) {\n                        Column(Modifier.width(66.dp).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {\n                            Text(listOf("⌂", "▦", "⚒", "▥", "▤")[index], color = if (active) Color(0xFFD17A80) else HvMuted, fontSize = 20.sp)\n                            Text(item, color = if (active) Color(0xFFD17A80) else HvMuted, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)\n                        }\n                    }\n                }\n            }\n        }) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (selectedTab) {
                     "Feed Rate" -> {
@@ -294,7 +294,7 @@ private fun PageHeading(title: String, subtitle: String, code: String) {
 
 @Composable
 private fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = HvPanel, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, HvLine)) {
+    Surface(color = HvPanel, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, HvLine)) {
         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(11.dp), content = content)
     }
 }
@@ -304,13 +304,13 @@ private fun HvLogoMark() {
     Image(
         painter = painterResource(id = R.drawable.ic_hv_mark),
         contentDescription = "HYDRO VISION logo",
-        modifier = Modifier.size(64.dp)
+        modifier = Modifier.size(68.dp)
     )
 }
 
 @Composable
 private fun SelectTile(text: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = if (selected) HvRed else HvPanel, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, if (selected) HvRed else HvLine)) {
+    Surface(onClick = onClick, color = if (selected) Color(0xFF4A2B32) else Color(0xFF17232E), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, if (selected) Color(0xFFB85A62) else HvLine)) {
         Text(text, color = Color.White, modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp), fontWeight = FontWeight.SemiBold)
     }
 }
