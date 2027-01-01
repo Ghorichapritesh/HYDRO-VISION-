@@ -79,6 +79,7 @@ private class HvToolLibraryDb(context: android.content.Context) : SQLiteOpenHelp
     }
     fun addMaterial(name: String) { val v = ContentValues().apply { put("name", name.trim()) }; writableDatabase.insertWithOnConflict("materials", null, v, SQLiteDatabase.CONFLICT_IGNORE) }
     fun deleteMaterial(name: String) { writableDatabase.delete("materials", "name=?", arrayOf(name)) }
+    fun updateMaterial(oldName: String, newName: String) { val v = ContentValues().apply { put("name", newName.trim()) }; writableDatabase.update("materials", v, "name=?", arrayOf(oldName)) }
     private fun table(operation: String) = if (operation == "VMC Milling") "vmc_tools" else "cnc_tools"
     fun list(operation: String): List<HvSavedTool> {
         val items = mutableListOf<HvSavedTool>()
@@ -106,6 +107,7 @@ private fun HydroVisionApp() {
     var materials by remember { mutableStateOf(emptyList<String>()) }
     var showMaterialManager by remember { mutableStateOf(false) }
     var newMaterialName by remember { mutableStateOf("") }
+    var editingMaterial by remember { mutableStateOf<String?>(null) }
     var diameter by remember { mutableStateOf("") }
     var vc by remember { mutableStateOf("") }
     var teeth by remember { mutableStateOf("") }
@@ -267,15 +269,28 @@ private fun HydroVisionApp() {
                             if (toolMessage.isNotBlank()) Text(toolMessage, color = HvMuted, style = MaterialTheme.typography.bodySmall)
                         }
                         if (showMaterialManager) AlertDialog(
-                            onDismissRequest = { showMaterialManager = false },
-                            title = { Text("MATERIAL LIBRARY") },
+                            onDismissRequest = { showMaterialManager = false; editingMaterial = null; newMaterialName = "" },
+                            title = { Text(if (editingMaterial == null) "MATERIAL LIBRARY" else "EDIT MATERIAL") },
                             text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Add or remove materials used by the calculator.", color = HvMuted)
-                                OutlinedTextField(value = newMaterialName, onValueChange = { newMaterialName = it }, label = { Text("New material name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                                Button(onClick = { if (newMaterialName.isNotBlank()) { toolDb.addMaterial(newMaterialName); materials = toolDb.listMaterials(); if (newMaterialName.trim() in materials) material = newMaterialName.trim(); newMaterialName = "" } }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = HvRed)) { Text("ADD MATERIAL") }
-                                materials.forEach { m -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(m, color = Color.White, modifier = Modifier.weight(1f)); IconButton(onClick = { toolDb.deleteMaterial(m); materials = toolDb.listMaterials(); if (material == m && materials.isNotEmpty()) material = materials.first() }) { Icon(Icons.Default.Delete, contentDescription = "Delete material", tint = HvRed) } } }
+                                Text("Add new material or edit / delete an existing entry.", color = HvMuted)
+                                OutlinedTextField(value = newMaterialName, onValueChange = { newMaterialName = it }, label = { Text(if (editingMaterial == null) "New material name" else "Material name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Button(onClick = {
+                                    if (newMaterialName.isNotBlank()) {
+                                        if (editingMaterial == null) toolDb.addMaterial(newMaterialName) else toolDb.updateMaterial(editingMaterial!!, newMaterialName)
+                                        materials = toolDb.listMaterials()
+                                        if (editingMaterial == material || newMaterialName.trim() in materials) material = newMaterialName.trim().takeIf { it in materials } ?: material
+                                        editingMaterial = null; newMaterialName = ""
+                                    }
+                                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = HvRed)) { Text(if (editingMaterial == null) "ADD MATERIAL" else "SAVE CHANGES") }
+                                materials.forEach { m ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(m, color = if (m == material) HvRed else Color.White, modifier = Modifier.weight(1f))
+                                        IconButton(onClick = { editingMaterial = m; newMaterialName = m }) { Icon(Icons.Default.Edit, contentDescription = "Edit material", tint = HvMuted) }
+                                        IconButton(onClick = { toolDb.deleteMaterial(m); materials = toolDb.listMaterials(); if (material == m) material = materials.firstOrNull() ?: ""; if (editingMaterial == m) { editingMaterial = null; newMaterialName = "" } }) { Icon(Icons.Default.Delete, contentDescription = "Delete material", tint = HvRed) }
+                                    }
+                                }
                             } },
-                            confirmButton = { TextButton(onClick = { showMaterialManager = false }) { Text("DONE") } }
+                            confirmButton = { TextButton(onClick = { showMaterialManager = false; editingMaterial = null; newMaterialName = "" }) { Text("DONE") } }
                         )
                         if (showToolLibrary) AlertDialog(
                             onDismissRequest = { showToolLibrary = false },
@@ -312,9 +327,12 @@ private fun HydroVisionApp() {
                                         Text("Material", color = HvMuted, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
                                         ExposedDropdownMenuBox(expanded = materialMenuExpanded, onExpandedChange = { materialMenuExpanded = !materialMenuExpanded }) {
                                             OutlinedTextField(value = material, onValueChange = {}, readOnly = true, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = materialMenuExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(10.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = HvRed, unfocusedBorderColor = HvLine, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
-                                            ExposedDropdownMenu(expanded = materialMenuExpanded, onDismissRequest = { materialMenuExpanded = false }) { materials.forEach { m -> DropdownMenuItem(text = { Text(m) }, onClick = { material = m; materialMenuExpanded = false; hasCalculated = false }) } }
+                                            ExposedDropdownMenu(expanded = materialMenuExpanded, onDismissRequest = { materialMenuExpanded = false }) {
+                                                materials.forEach { m -> DropdownMenuItem(text = { Text(m) }, onClick = { material = m; materialMenuExpanded = false; hasCalculated = false }) }
+                                                HorizontalDivider()
+                                                DropdownMenuItem(text = { Text("＋  Add / Edit / Delete Materials", color = HvRed, fontWeight = FontWeight.Bold) }, onClick = { materialMenuExpanded = false; showMaterialManager = true })
+                                            }
                                         }
-                                        OutlinedButton(onClick = { showMaterialManager = true }, modifier = Modifier.fillMaxWidth()) { Text("MANAGE MATERIALS  +") }
                                     }
                                     HvField(if (operation == "VMC Milling") "Cutter diameter ($lengthUnit)" else "Workpiece diameter ($lengthUnit)", diameter) { diameter = it; hasCalculated = false }
                                     HvField("Fixed spindle RPM", fixedRpm) { fixedRpm = it; hasCalculated = false }
