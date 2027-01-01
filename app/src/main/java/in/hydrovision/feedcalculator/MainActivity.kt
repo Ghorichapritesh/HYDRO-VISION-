@@ -1,6 +1,9 @@
 package `in`.hydrovision.feedcalculator
 
 import android.os.Bundle
+import android.content.ContentValues
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
@@ -50,6 +53,28 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private data class HvSavedTool(val id: Long, val name: String, val material: String, val diameter: String, val vc: String, val teeth: String, val feed: String, val maxRpm: String)
+
+private class HvToolLibraryDb(context: android.content.Context) : SQLiteOpenHelper(context, "hydro_vision_tools.db", null, 1) {
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE vmc_tools (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, material TEXT, diameter TEXT, vc TEXT, teeth TEXT, feed TEXT, max_rpm TEXT)")
+        db.execSQL("CREATE TABLE cnc_tools (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, material TEXT, diameter TEXT, vc TEXT, teeth TEXT, feed TEXT, max_rpm TEXT)")
+    }
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    private fun table(operation: String) = if (operation == "VMC Milling") "vmc_tools" else "cnc_tools"
+    fun list(operation: String): List<HvSavedTool> {
+        val items = mutableListOf<HvSavedTool>()
+        readableDatabase.query(table(operation), null, null, null, null, null, "name COLLATE NOCASE").use { c ->
+            while (c.moveToNext()) items.add(HvSavedTool(c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getString(3) ?: "", c.getString(4) ?: "", c.getString(5) ?: "", c.getString(6) ?: "", c.getString(7) ?: ""))
+        }
+        return items
+    }
+    fun save(operation: String, t: HvSavedTool) {
+        val v = ContentValues().apply { put("name", t.name.trim()); put("material", t.material); put("diameter", t.diameter); put("vc", t.vc); put("teeth", t.teeth); put("feed", t.feed); put("max_rpm", t.maxRpm) }
+        writableDatabase.insertWithOnConflict(table(operation), null, v, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+    fun delete(operation: String, id: Long) { writableDatabase.delete(table(operation), "id=?", arrayOf(id.toString())) }
+}
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HydroVisionApp() {
@@ -65,6 +90,11 @@ private fun HydroVisionApp() {
     var resultRpm by remember { mutableIntStateOf(0) }
     var resultFeed by remember { mutableDoubleStateOf(0.0) }
     var hasCalculated by remember { mutableStateOf(false) }
+    val toolDb = remember { HvToolLibraryDb(this) }
+    var toolName by remember { mutableStateOf("") }
+    var savedTools by remember { mutableStateOf(toolDb.list(operation)) }
+    var showToolLibrary by remember { mutableStateOf(false) }
+    var toolMessage by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
 
     // Tool Data
@@ -127,10 +157,9 @@ private fun HydroVisionApp() {
                     IconButton(onClick = { selectedTab = "Settings" }) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color.White) }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("Feed Rate", "Tool Data", "G-Code", "Tap & Clearance", "Settings").forEach { tab ->
+                    listOf("Feed Rate", "G-Code", "Tap & Clearance", "Settings").forEach { tab ->
                         val tabIcon = when (tab) {
                             "Feed Rate" -> Icons.Default.Calculate
-                            "Tool Data" -> Icons.Default.Build
                             "G-Code" -> Icons.Default.Code
                             "Tap & Clearance" -> Icons.Default.Tune
                             else -> Icons.Default.Settings
@@ -148,12 +177,12 @@ private fun HydroVisionApp() {
             }
         }, bottomBar = {
             Row(Modifier.fillMaxWidth().background(Color(0xFF101923)).navigationBarsPadding().padding(horizontal = 4.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                listOf("Home", "Calculator", "Tools", "Charts", "Library").forEachIndexed { index, item ->
-                    val target = when (item) { "Tools" -> "Tool Data"; "Charts" -> "G-Code"; "Library" -> "Tap & Clearance"; else -> "Feed Rate" }
-                    val active = (item == "Calculator" && selectedTab == "Feed Rate") || (item == "Tools" && selectedTab == "Tool Data") || (item == "Charts" && selectedTab == "G-Code") || (item == "Library" && selectedTab == "Tap & Clearance")
+                listOf("Home", "Calculator", "Charts", "Library").forEachIndexed { index, item ->
+                    val target = when (item) { "Charts" -> "G-Code"; "Library" -> "Tap & Clearance"; else -> "Feed Rate" }
+                    val active = (item == "Calculator" && selectedTab == "Feed Rate") || (item == "Charts" && selectedTab == "G-Code") || (item == "Library" && selectedTab == "Tap & Clearance")
                     Surface(onClick = { selectedTab = target }, color = if (active) Color(0xFF35262D) else Color.Transparent, shape = RoundedCornerShape(12.dp)) {
-                        Column(Modifier.width(66.dp).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(listOf("⌂", "▦", "⚒", "▥", "▤")[index], color = if (active) Color(0xFFD17A80) else HvMuted, fontSize = 20.sp)
+                        Column(Modifier.width(76.dp).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(listOf("⌂", "▦", "▥", "▤")[index], color = if (active) Color(0xFFD17A80) else HvMuted, fontSize = 20.sp)
                             Text(item, color = if (active) Color(0xFFD17A80) else HvMuted, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                         }
                     }
@@ -169,6 +198,35 @@ private fun HydroVisionApp() {
                                 Box(Modifier.weight(1f)) { SelectTile(item, operation == item) { operation = item; hasCalculated = false } }
                             }
                         }
+                        SectionHeader("TOOL IDENTIFICATION & LIBRARY", "Separate VMC Milling and CNC Turning databases")
+                        Panel {
+                            HvField("Tool name / ID", toolName) { toolName = it }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { savedTools = toolDb.list(operation); showToolLibrary = true }, modifier = Modifier.weight(1f)) { Text(if (operation == "VMC Milling") "MY VMC TOOLS" else "MY CNC TOOLS") }
+                                Button(onClick = {
+                                    if (toolName.isBlank()) toolMessage = "Enter a tool name before saving."
+                                    else { toolDb.save(operation, HvSavedTool(0, toolName, material, diameter, vc, teeth, feedInput, machineLimit)); savedTools = toolDb.list(operation); toolMessage = "Tool saved in the selected library." }
+                                }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = HvRed)) { Text("SAVE TOOL") }
+                            }
+                            if (toolMessage.isNotBlank()) Text(toolMessage, color = HvMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (showToolLibrary) AlertDialog(
+                            onDismissRequest = { showToolLibrary = false },
+                            title = { Text(if (operation == "VMC Milling") "VMC MILLING TOOL LIBRARY" else "CNC TURNING TOOL LIBRARY") },
+                            text = { Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                if (savedTools.isEmpty()) Text("No saved tools yet.", color = HvMuted)
+                                savedTools.forEach { tool ->
+                                    Surface(color = Color(0xFF17232E), shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, HvLine)) {
+                                        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) { Text(tool.name, color = Color.White, fontWeight = FontWeight.Bold); Text("D ${tool.diameter.ifBlank { "—" }} • Vc ${tool.vc.ifBlank { "—" }} • F ${tool.feed.ifBlank { "—" }}", color = HvMuted, style = MaterialTheme.typography.bodySmall) }
+                                            TextButton(onClick = { toolName = tool.name; material = tool.material; diameter = tool.diameter; vc = tool.vc; teeth = tool.teeth; feedInput = tool.feed; machineLimit = tool.maxRpm; hasCalculated = false; showToolLibrary = false }) { Text("LOAD") }
+                                            IconButton(onClick = { toolDb.delete(operation, tool.id); savedTools = toolDb.list(operation) }) { Icon(Icons.Default.Tune, "Delete", tint = HvRed) }
+                                        }
+                                    }
+                                }
+                            } },
+                            confirmButton = { TextButton(onClick = { showToolLibrary = false }) { Text("CLOSE") } }
+                        )
                         SectionHeader("MEASUREMENT STANDARD", "Choose metric or inch units")
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             listOf("Metric (mm)", "Inch (in)").forEach { unit ->
