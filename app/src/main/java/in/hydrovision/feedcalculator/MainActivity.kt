@@ -59,12 +59,26 @@ class MainActivity : ComponentActivity() {
 
 private data class HvSavedTool(val id: Long, val name: String, val material: String, val diameter: String, val vc: String, val teeth: String, val feed: String, val maxRpm: String)
 
-private class HvToolLibraryDb(context: android.content.Context) : SQLiteOpenHelper(context, "hydro_vision_tools.db", null, 1) {
+private class HvToolLibraryDb(context: android.content.Context) : SQLiteOpenHelper(context, "hydro_vision_tools.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE vmc_tools (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, material TEXT, diameter TEXT, vc TEXT, teeth TEXT, feed TEXT, max_rpm TEXT)")
         db.execSQL("CREATE TABLE cnc_tools (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, material TEXT, diameter TEXT, vc TEXT, teeth TEXT, feed TEXT, max_rpm TEXT)")
+        db.execSQL("CREATE TABLE materials (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE)")
+        listOf("MS (Mild Steel)", "EN8 / C45", "EN24", "SS304", "SS316", "Aluminium", "Cast Iron", "Brass", "Copper", "Tool Steel").forEach { name -> db.execSQL("INSERT OR IGNORE INTO materials(name) VALUES(?)", arrayOf(name)) }
     }
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS materials (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE)")
+            listOf("MS (Mild Steel)", "EN8 / C45", "EN24", "SS304", "SS316", "Aluminium", "Cast Iron", "Brass", "Copper", "Tool Steel").forEach { name -> db.execSQL("INSERT OR IGNORE INTO materials(name) VALUES(?)", arrayOf(name)) }
+        }
+    }
+    fun listMaterials(): List<String> {
+        val items = mutableListOf<String>()
+        readableDatabase.rawQuery("SELECT name FROM materials ORDER BY name COLLATE NOCASE", null).use { c -> while (c.moveToNext()) items.add(c.getString(0)) }
+        return items
+    }
+    fun addMaterial(name: String) { val v = ContentValues().apply { put("name", name.trim()) }; writableDatabase.insertWithOnConflict("materials", null, v, SQLiteDatabase.CONFLICT_IGNORE) }
+    fun deleteMaterial(name: String) { writableDatabase.delete("materials", "name=?", arrayOf(name)) }
     private fun table(operation: String) = if (operation == "VMC Milling") "vmc_tools" else "cnc_tools"
     fun list(operation: String): List<HvSavedTool> {
         val items = mutableListOf<HvSavedTool>()
@@ -88,6 +102,10 @@ private class HvToolLibraryDb(context: android.content.Context) : SQLiteOpenHelp
 private fun HydroVisionApp() {
     var operation by remember { mutableStateOf("VMC Milling") }
     var material by remember { mutableStateOf("MS (Mild Steel)") }
+    var materialMenuExpanded by remember { mutableStateOf(false) }
+    var materials by remember { mutableStateOf(emptyList<String>()) }
+    var showMaterialManager by remember { mutableStateOf(false) }
+    var newMaterialName by remember { mutableStateOf("") }
     var diameter by remember { mutableStateOf("") }
     var vc by remember { mutableStateOf("") }
     var teeth by remember { mutableStateOf("") }
@@ -100,6 +118,7 @@ private fun HydroVisionApp() {
     var hasCalculated by remember { mutableStateOf(false) }
     val appContext = LocalContext.current
     val toolDb = remember { HvToolLibraryDb(appContext) }
+    LaunchedEffect(toolDb) { materials = toolDb.listMaterials() }
     var toolName by remember { mutableStateOf("") }
     var savedTools by remember { mutableStateOf(toolDb.list(operation)) }
     var showToolLibrary by remember { mutableStateOf(false) }
@@ -247,6 +266,17 @@ private fun HydroVisionApp() {
                             }
                             if (toolMessage.isNotBlank()) Text(toolMessage, color = HvMuted, style = MaterialTheme.typography.bodySmall)
                         }
+                        if (showMaterialManager) AlertDialog(
+                            onDismissRequest = { showMaterialManager = false },
+                            title = { Text("MATERIAL LIBRARY") },
+                            text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Add or remove materials used by the calculator.", color = HvMuted)
+                                OutlinedTextField(value = newMaterialName, onValueChange = { newMaterialName = it }, label = { Text("New material name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Button(onClick = { if (newMaterialName.isNotBlank()) { toolDb.addMaterial(newMaterialName); materials = toolDb.listMaterials(); if (newMaterialName.trim() in materials) material = newMaterialName.trim(); newMaterialName = "" } }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = HvRed)) { Text("ADD MATERIAL") }
+                                materials.forEach { m -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(m, color = Color.White, modifier = Modifier.weight(1f)); IconButton(onClick = { toolDb.deleteMaterial(m); materials = toolDb.listMaterials(); if (material == m && materials.isNotEmpty()) material = materials.first() }) { Icon(Icons.Default.Delete, contentDescription = "Delete material", tint = HvRed) } } }
+                            } },
+                            confirmButton = { TextButton(onClick = { showMaterialManager = false }) { Text("DONE") } }
+                        )
                         if (showToolLibrary) AlertDialog(
                             onDismissRequest = { showToolLibrary = false },
                             title = { Text(if (operation == "VMC Milling") "VMC MILLING TOOL LIBRARY" else "CNC TURNING TOOL LIBRARY") },
@@ -278,15 +308,22 @@ private fun HydroVisionApp() {
                         Panel {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    HvField("Material", material) { material = it; hasCalculated = false }
-                                    HvField(if (operation == "VMC Milling") "Cutter diameter ($lengthUnit) • optional" else "Workpiece diameter ($lengthUnit) • optional", diameter) { diameter = it; hasCalculated = false }
-                                    HvField("Fixed spindle RPM • optional", fixedRpm) { fixedRpm = it; hasCalculated = false }
-                                    if (operation == "VMC Milling") HvField("Flutes / inserts Z • optional", teeth) { teeth = it; hasCalculated = false }
+                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text("Material", color = HvMuted, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+                                        ExposedDropdownMenuBox(expanded = materialMenuExpanded, onExpandedChange = { materialMenuExpanded = !materialMenuExpanded }) {
+                                            OutlinedTextField(value = material, onValueChange = {}, readOnly = true, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = materialMenuExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(10.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = HvRed, unfocusedBorderColor = HvLine, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
+                                            ExposedDropdownMenu(expanded = materialMenuExpanded, onDismissRequest = { materialMenuExpanded = false }) { materials.forEach { m -> DropdownMenuItem(text = { Text(m) }, onClick = { material = m; materialMenuExpanded = false; hasCalculated = false }) } }
+                                        }
+                                        OutlinedButton(onClick = { showMaterialManager = true }, modifier = Modifier.fillMaxWidth()) { Text("MANAGE MATERIALS  +") }
+                                    }
+                                    HvField(if (operation == "VMC Milling") "Cutter diameter ($lengthUnit)" else "Workpiece diameter ($lengthUnit)", diameter) { diameter = it; hasCalculated = false }
+                                    HvField("Fixed spindle RPM", fixedRpm) { fixedRpm = it; hasCalculated = false }
+                                    if (operation == "VMC Milling") HvField("Flutes / inserts Z", teeth) { teeth = it; hasCalculated = false }
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    HvField("Cutting speed $speedUnit • optional", vc) { vc = it; hasCalculated = false }
-                                    HvField(if (operation == "VMC Milling") "Feed per tooth ($lengthUnit) • optional" else "Feed per rev ($lengthUnit) • optional", feedInput) { feedInput = it; hasCalculated = false }
-                                    HvField("Machine maximum RPM • optional", machineLimit) { machineLimit = it; hasCalculated = false }
+                                    HvField("Cutting speed $speedUnit", vc) { vc = it; hasCalculated = false }
+                                    HvField(if (operation == "VMC Milling") "Feed per tooth ($lengthUnit)" else "Feed per rev ($lengthUnit)", feedInput) { feedInput = it; hasCalculated = false }
+                                    HvField("Machine maximum RPM", machineLimit) { machineLimit = it; hasCalculated = false }
                                     Surface(color = Color(0xFF0A1119), shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, HvLine)) {
                                         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text("LIVE RESULT", color = HvMuted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -634,10 +671,13 @@ private fun SectionHeader(title: String, subtitle: String) {
 
 @Composable
 private fun HvField(label: String, value: String, onValue: (String) -> Unit) {
-    OutlinedTextField(value = value, onValueChange = onValue, label = { Text(label) }, singleLine = true,
-        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp),
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = HvRed, focusedLabelColor = HvRed, cursorColor = HvRed,
-            unfocusedBorderColor = HvLine, unfocusedLabelColor = HvMuted, unfocusedTextColor = Color.White, focusedTextColor = Color.White))
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(label, color = HvMuted, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+        OutlinedTextField(value = value, onValueChange = onValue, singleLine = true,
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp),
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = HvRed, cursorColor = HvRed,
+                unfocusedBorderColor = HvLine, unfocusedTextColor = Color.White, focusedTextColor = Color.White))
+    }
 }
 
 @Composable
