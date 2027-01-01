@@ -122,6 +122,19 @@ private fun HydroVisionApp() {
     var selectedTab by remember { mutableStateOf("Dashboard") }
     var designSourceUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var designSourceName by remember { mutableStateOf("") }
+    var cadShape by remember { mutableStateOf("Solid Cylinder") }
+    var cadDiameter by remember { mutableStateOf("50") }
+    var cadLength by remember { mutableStateOf("100") }
+    var cadWidth by remember { mutableStateOf("60") }
+    var cadHeight by remember { mutableStateOf("30") }
+    var cadWall by remember { mutableStateOf("5") }
+    var cadMesh by remember { mutableStateOf<HvCadMesh?>(null) }
+    var cadStlBytes by remember { mutableStateOf(ByteArray(0)) }
+    val cadStlSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/stl")) { uri ->
+        if (uri != null && cadStlBytes.isNotEmpty()) {
+            try { appContext.contentResolver.openOutputStream(uri)?.use { it.write(cadStlBytes) } } catch (_: Exception) {}
+        }
+    }
     val designFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try { appContext.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
@@ -264,7 +277,7 @@ private fun HydroVisionApp() {
                         DashboardModuleCard("Settings", "Machine defaults and app preferences", "OPEN", Icons.Default.Settings) { selectedTab = "Settings" }
                     }
                     "Design Studio" -> {
-                        HvDesignStudioScreen(sourceName = designSourceName, onPickDrawing = { designFilePicker.launch(arrayOf("application/pdf", "image/*")) }, onClear = { designSourceUri = null; designSourceName = "" })
+                        HvDesignStudioScreen(sourceName = designSourceName, onPickDrawing = { designFilePicker.launch(arrayOf("application/pdf", "image/*")) }, onClear = { designSourceUri = null; designSourceName = "" }, shape = cadShape, onShape = { cadShape = it; cadMesh = null }, diameter = cadDiameter, onDiameter = { cadDiameter = it; cadMesh = null }, length = cadLength, onLength = { cadLength = it; cadMesh = null }, width = cadWidth, onWidth = { cadWidth = it; cadMesh = null }, height = cadHeight, onHeight = { cadHeight = it; cadMesh = null }, wall = cadWall, onWall = { cadWall = it; cadMesh = null }, mesh = cadMesh, onGenerate = { cadMesh = HvCadEngine.build(cadShape, cadDiameter.toDoubleOrNull() ?: 0.0, cadLength.toDoubleOrNull() ?: 0.0, cadWidth.toDoubleOrNull() ?: 0.0, cadHeight.toDoubleOrNull() ?: 0.0, cadWall.toDoubleOrNull() ?: 0.0) }, onExport = { cadMesh?.let { cadStlBytes = HvCadEngine.toBinaryStl(it); cadStlSaver.launch("HV_${cadShape.replace(" ", "_")}.stl") } })
                     }
                     "Feed Rate" -> {
                         PageHeading("FEED RATE CALCULATOR", "Calculate • Optimize • Machine Better", "HV / 01")
@@ -722,45 +735,121 @@ private fun ResultRow(label: String, value: String) {
     }
 }
 
+private data class HvCadVertex(val x: Double, val y: Double, val z: Double)
+private data class HvCadTriangle(val a: HvCadVertex, val b: HvCadVertex, val c: HvCadVertex)
+private data class HvCadMesh(val triangles: List<HvCadTriangle>, val label: String)
+
+private object HvCadEngine {
+    fun build(shape: String, diameter: Double, length: Double, width: Double, height: Double, wall: Double): HvCadMesh? {
+        if (shape == "Solid Cylinder" && diameter > 0 && length > 0) return cylinder(diameter / 2.0, length, 0.0, "Solid Cylinder")
+        if (shape == "Hollow Tube" && diameter > 0 && length > 0 && wall > 0 && wall < diameter / 2.0) return cylinder(diameter / 2.0, length, diameter / 2.0 - wall, "Hollow Tube")
+        if (shape == "Rectangular Block" && width > 0 && length > 0 && height > 0) return block(width, length, height)
+        return null
+    }
+    private fun cylinder(ro: Double, len: Double, ri: Double, label: String): HvCadMesh {
+        val tris = mutableListOf<HvCadTriangle>(); val n = 64
+        fun v(r: Double, i: Int, z: Double): HvCadVertex { val a = 2.0 * Math.PI * i / n; return HvCadVertex(r * kotlin.math.cos(a), r * kotlin.math.sin(a), z) }
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            val ob0=v(ro,i,0.0); val ob1=v(ro,j,0.0); val ot0=v(ro,i,len); val ot1=v(ro,j,len)
+            tris.add(HvCadTriangle(ob0,ob1,ot1)); tris.add(HvCadTriangle(ob0,ot1,ot0))
+            if (ri == 0.0) {
+                tris.add(HvCadTriangle(HvCadVertex(0.0,0.0,0.0),ob1,ob0))
+                tris.add(HvCadTriangle(HvCadVertex(0.0,0.0,len),ot0,ot1))
+            } else {
+                val ib0=v(ri,i,0.0); val ib1=v(ri,j,0.0); val it0=v(ri,i,len); val it1=v(ri,j,len)
+                tris.add(HvCadTriangle(ib0,it1,ib1)); tris.add(HvCadTriangle(ib0,it0,it1))
+                tris.add(HvCadTriangle(ob0,ot0,it0)); tris.add(HvCadTriangle(ob0,it0,ib0))
+                tris.add(HvCadTriangle(ob1,ib1,it1)); tris.add(HvCadTriangle(ob1,it1,ot1))
+            }
+        }
+        return HvCadMesh(tris,label)
+    }
+    private fun block(w: Double, l: Double, h: Double): HvCadMesh {
+        val x=w/2; val y=l/2; val z=h/2
+        val p=listOf(HvCadVertex(-x,-y,-z),HvCadVertex(x,-y,-z),HvCadVertex(x,y,-z),HvCadVertex(-x,y,-z),HvCadVertex(-x,-y,z),HvCadVertex(x,-y,z),HvCadVertex(x,y,z),HvCadVertex(-x,y,z))
+        val faces=listOf(intArrayOf(0,2,1,0,3,2),intArrayOf(4,5,6,4,6,7),intArrayOf(0,1,5,0,5,4),intArrayOf(1,2,6,1,6,5),intArrayOf(2,3,7,2,7,6),intArrayOf(3,0,4,3,4,7))
+        val t=mutableListOf<HvCadTriangle>(); faces.forEach { f -> for(i in f.indices step 3) t.add(HvCadTriangle(p[f[i]],p[f[i+1]],p[f[i+2]])) }
+        return HvCadMesh(t,"Rectangular Block")
+    }
+    fun toBinaryStl(mesh: HvCadMesh): ByteArray {
+        val out=java.io.ByteArrayOutputStream(); val d=java.io.DataOutputStream(out)
+        d.write(ByteArray(80)); writeIntLE(d,mesh.triangles.size)
+        mesh.triangles.forEach { t ->
+            val ux=t.b.x-t.a.x; val uy=t.b.y-t.a.y; val uz=t.b.z-t.a.z
+            val vx=t.c.x-t.a.x; val vy=t.c.y-t.a.y; val vz=t.c.z-t.a.z
+            var nx=uy*vz-uz*vy; var ny=uz*vx-ux*vz; var nz=ux*vy-uy*vx
+            val mag=kotlin.math.sqrt(nx*nx+ny*ny+nz*nz).coerceAtLeast(1e-12); nx/=mag; ny/=mag; nz/=mag
+            listOf(nx,ny,nz,t.a.x,t.a.y,t.a.z,t.b.x,t.b.y,t.b.z,t.c.x,t.c.y,t.c.z).forEach { writeFloatLE(d,it.toFloat()) }
+            d.writeByte(0); d.writeByte(0)
+        }
+        return out.toByteArray()
+    }
+    private fun writeIntLE(d: java.io.DataOutputStream,v:Int) { d.writeByte(v); d.writeByte(v ushr 8); d.writeByte(v ushr 16); d.writeByte(v ushr 24) }
+    private fun writeFloatLE(d: java.io.DataOutputStream,v:Float) = writeIntLE(d,java.lang.Float.floatToIntBits(v))
+}
+
 @Composable
-private fun HvDesignStudioScreen(sourceName: String, onPickDrawing: () -> Unit, onClear: () -> Unit) {
-    PageHeading("HV AI DESIGN STUDIO", "Drawing intake • CAD preparation • engineering output", "HV / DESIGN")
-    Panel {
-        SectionHeader("01  UPLOAD SOURCE DRAWING", "Select a drawing photo, scan or PDF")
-        Surface(color = Color(0xFF0A1119), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, HvLine)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Default.Build, contentDescription = "Drawing upload", tint = HvMuted, modifier = Modifier.size(38.dp))
-                Text(if (sourceName.isBlank()) "No drawing selected" else sourceName, color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Supported: PDF, JPG, PNG and scanned images", color = HvMuted, style = MaterialTheme.typography.bodySmall)
-                Button(onClick = onPickDrawing, colors = ButtonDefaults.buttonColors(containerColor = HvRed), modifier = Modifier.fillMaxWidth()) { Text("SELECT DRAWING FILE") }
-                if (sourceName.isNotBlank()) TextButton(onClick = onClear) { Text("REMOVE FILE", color = HvRed) }
-            }
+private fun HvCadPreview(mesh: HvCadMesh) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(210.dp).background(Color(0xFF080E15),RoundedCornerShape(12.dp))) {
+        val all=mesh.triangles.flatMap { listOf(it.a,it.b,it.c) }
+        val maxDim=(all.maxOf { maxOf(kotlin.math.abs(it.x),kotlin.math.abs(it.y),kotlin.math.abs(it.z)) }).coerceAtLeast(1.0)
+        fun project(v: HvCadVertex): androidx.compose.ui.geometry.Offset {
+            val px=(v.x-v.y)*0.866; val py=(v.x+v.y)*0.5-v.z
+            val scale=(size.minDimension*0.72/maxDim).toFloat()
+            return androidx.compose.ui.geometry.Offset(size.width/2+px.toFloat()*scale,size.height/2+py.toFloat()*scale)
+        }
+        mesh.triangles.forEach { tri ->
+            val a=project(tri.a); val b=project(tri.b); val c=project(tri.c)
+            drawLine(Color(0xFFB7C2CE),a,b,1.2f); drawLine(Color(0xFFB7C2CE),b,c,1.2f); drawLine(Color(0xFFB7C2CE),c,a,1.2f)
         }
     }
-    SectionHeader("02  DRAWING ANALYSIS", "Planned AI extraction fields")
+}
+
+@Composable
+private fun HvDesignStudioScreen(
+    sourceName: String, onPickDrawing: () -> Unit, onClear: () -> Unit,
+    shape: String, onShape: (String) -> Unit, diameter: String, onDiameter: (String) -> Unit,
+    length: String, onLength: (String) -> Unit, width: String, onWidth: (String) -> Unit,
+    height: String, onHeight: (String) -> Unit, wall: String, onWall: (String) -> Unit,
+    mesh: HvCadMesh?, onGenerate: () -> Unit, onExport: () -> Unit
+) {
+    var shapeMenu by remember { mutableStateOf(false) }
+    PageHeading("HV 3D CAD STUDIO", "Parametric modelling • mesh preview • STL export", "HV / CAD")
     Panel {
-        listOf("Overall dimensions and units", "Orthographic / section views", "Hole, thread and radius details", "Material, finish and tolerances", "Missing or unclear dimensions").forEach { item ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                Icon(Icons.Default.Tune, contentDescription = null, tint = HvMuted, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(item, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+        SectionHeader("01  DRAWING SOURCE", "Attach a reference photo or PDF for manual dimension checking")
+        Text(if (sourceName.isBlank()) "No drawing selected" else sourceName, color = Color.White, fontWeight = FontWeight.Bold)
+        Button(onClick = onPickDrawing, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = HvRed)) { Text("SELECT PHOTO / PDF") }
+        if (sourceName.isNotBlank()) TextButton(onClick = onClear) { Text("REMOVE FILE",color=HvRed) }
+        Text("The attached drawing is a reference only in this build; dimensions are entered below. Automatic drawing recognition is not yet connected.",color=HvMuted,style=MaterialTheme.typography.bodySmall)
+    }
+    SectionHeader("02  PARAMETRIC 3D MODEL", "Enter verified dimensions in millimetres")
+    Panel {
+        ExposedDropdownMenuBox(expanded=shapeMenu,onExpandedChange={shapeMenu=!shapeMenu}) {
+            OutlinedTextField(value=shape,onValueChange={},readOnly=true,label={Text("Component type")},modifier=Modifier.menuAnchor().fillMaxWidth())
+            ExposedDropdownMenu(expanded=shapeMenu,onDismissRequest={shapeMenu=false}) {
+                listOf("Solid Cylinder","Hollow Tube","Rectangular Block").forEach { item -> DropdownMenuItem(text={Text(item)},onClick={onShape.also { shapeMenu=false }.let { { onShape(item); shapeMenu=false } }) }
             }
         }
-        Text("AI analysis and dimension verification engine will be connected in the next implementation stage.", color = HvMuted, style = MaterialTheme.typography.bodySmall)
+        if (shape=="Rectangular Block") {
+            HvField("Width (mm)",width,onWidth); HvField("Length (mm)",length,onLength); HvField("Height (mm)",height,onHeight)
+        } else {
+            HvField("Outside diameter (mm)",diameter,onDiameter); HvField("Length (mm)",length,onLength)
+            if (shape=="Hollow Tube") HvField("Wall thickness (mm)",wall,onWall)
+        }
+        Button(onClick=onGenerate,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=HvRed)) { Text("GENERATE 3D MODEL") }
+        if (mesh!=null) {
+            Text("MODEL READY  •  ${mesh.triangles.size} TRIANGLES",color=Color(0xFF75D69A),fontWeight=FontWeight.Bold)
+            HvCadPreview(mesh)
+            Button(onClick=onExport,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF263747))) { Text("EXPORT BINARY STL") }
+        } else Text("Supported: solid cylinder, hollow tube and rectangular block.",color=HvMuted,style=MaterialTheme.typography.bodySmall)
     }
-    SectionHeader("03  OUTPUT CONFIGURATION", "HYDRO VISION engineering standard")
+    SectionHeader("03  CAD OUTPUT ROADMAP", "Additional native CAD formats are separate engine integrations")
     Panel {
-        Text("3D MODEL", color = HvRed, fontWeight = FontWeight.ExtraBold)
-        Text("STEP  •  STL  •  SolidWorks-compatible export", color = Color.White)
-        Spacer(Modifier.height(8.dp))
-        Text("2D ENGINEERING DRAWING", color = HvRed, fontWeight = FontWeight.ExtraBold)
-        Text("PDF  •  DXF  •  DWG", color = Color.White)
-        Spacer(Modifier.height(8.dp))
-        Text("TITLE BLOCK", color = HvRed, fontWeight = FontWeight.ExtraBold)
-        Text("New professional HYDRO VISION drawing format", color = Color.White)
+        ResultRow("Available in this build","STL mesh export")
+        ResultRow("Planned","STEP / SolidWorks")
+        ResultRow("Planned","DXF / PDF drawing")
+        Text("STL is a faceted mesh, not an editable parametric SolidWorks feature tree. STEP and native drawing export are not included yet.",color=Color(0xFFFFC66D),style=MaterialTheme.typography.bodySmall)
     }
-    Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(disabledContainerColor = Color(0xFF29323B))) {
-        Text(if (sourceName.isBlank()) "UPLOAD A DRAWING TO CONTINUE" else "AI ANALYSIS ENGINE — COMING NEXT")
-    }
-    Text("A photo or PDF alone cannot guarantee hidden geometry or unreadable dimensions. Final CAD output needs dimension checks before manufacturing.", color = HvMuted, style = MaterialTheme.typography.bodySmall)
+    Text("Manufacturing note: verify all dimensions, wall thickness, tolerances and geometry before machining or release.",color=HvMuted,style=MaterialTheme.typography.bodySmall)
 }
