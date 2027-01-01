@@ -225,28 +225,6 @@ private fun HydroVisionApp() {
                             }
                             if (toolMessage.isNotBlank()) Text(toolMessage, color = HvMuted, style = MaterialTheme.typography.bodySmall)
                         }
-                        if (editingTool != null) AlertDialog(
-                            onDismissRequest = { editingTool = null },
-                            title = { Text("EDIT SAVED TOOL") },
-                            text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                HvField("Tool name / ID", editName) { editName = it }
-                                HvField("Material", editMaterial) { editMaterial = it }
-                                HvField("Diameter", editDiameter) { editDiameter = it }
-                                HvField("Cutting speed Vc", editVc) { editVc = it }
-                                HvField("Flutes / inserts Z", editTeeth) { editTeeth = it }
-                                HvField("Feed per tooth / rev", editFeed) { editFeed = it }
-                                HvField("Machine maximum RPM", editMaxRpm) { editMaxRpm = it }
-                            } },
-                            confirmButton = { TextButton(onClick = {
-                                val old = editingTool
-                                if (old != null && editName.isNotBlank()) {
-                                    toolDb.update(libraryOperation, old.copy(name = editName.trim(), material = editMaterial, diameter = editDiameter, vc = editVc, teeth = editTeeth, feed = editFeed, maxRpm = editMaxRpm))
-                                    savedTools = toolDb.list(libraryOperation)
-                                    editingTool = null
-                                }
-                            }) { Text("SAVE CHANGES") } },
-                            dismissButton = { TextButton(onClick = { editingTool = null }) { Text("CANCEL") } }
-                        )
                         if (showToolLibrary) AlertDialog(
                             onDismissRequest = { showToolLibrary = false },
                             title = { Text(if (operation == "VMC Milling") "VMC MILLING TOOL LIBRARY" else "CNC TURNING TOOL LIBRARY") },
@@ -364,6 +342,28 @@ private fun HydroVisionApp() {
                                 }
                             }
                         }
+                        if (editingTool != null) AlertDialog(
+                            onDismissRequest = { editingTool = null },
+                            title = { Text("EDIT SAVED TOOL") },
+                            text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                HvField("Tool name / ID", editName) { editName = it }
+                                HvField("Material", editMaterial) { editMaterial = it }
+                                HvField("Diameter", editDiameter) { editDiameter = it }
+                                HvField("Cutting speed Vc", editVc) { editVc = it }
+                                HvField("Flutes / inserts Z", editTeeth) { editTeeth = it }
+                                HvField("Feed per tooth / rev", editFeed) { editFeed = it }
+                                HvField("Machine maximum RPM", editMaxRpm) { editMaxRpm = it }
+                            } },
+                            confirmButton = { TextButton(onClick = {
+                                val old = editingTool
+                                if (old != null && editName.isNotBlank()) {
+                                    toolDb.update(libraryOperation, old.copy(name = editName.trim(), material = editMaterial, diameter = editDiameter, vc = editVc, teeth = editTeeth, feed = editFeed, maxRpm = editMaxRpm))
+                                    savedTools = toolDb.list(libraryOperation)
+                                    editingTool = null
+                                }
+                            }) { Text("SAVE CHANGES") } },
+                            dismissButton = { TextButton(onClick = { editingTool = null }) { Text("CANCEL") } }
+                        )
                         Text("VMC Milling and CNC Turning tools are stored separately on this device.", color = HvMuted, style = MaterialTheme.typography.bodySmall)
                     }
                     "Tool Data" -> {
