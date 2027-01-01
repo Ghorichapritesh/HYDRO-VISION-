@@ -117,6 +117,7 @@ private fun HydroVisionApp() {
     var feedInput by remember { mutableStateOf("") }
     var machineLimit by remember { mutableStateOf("8000") }
     var fixedRpm by remember { mutableStateOf("") }
+    val appContext = LocalContext.current
     var selectedTab by remember { mutableStateOf("Dashboard") }
     var designSourceUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var designSourceName by remember { mutableStateOf("") }
@@ -130,7 +131,6 @@ private fun HydroVisionApp() {
     var resultRpm by remember { mutableIntStateOf(0) }
     var resultFeed by remember { mutableDoubleStateOf(0.0) }
     var hasCalculated by remember { mutableStateOf(false) }
-    val appContext = LocalContext.current
     val toolDb = remember { HvToolLibraryDb(appContext) }
     LaunchedEffect(toolDb) { materials = toolDb.listMaterials() }
     var toolName by remember { mutableStateOf("") }
