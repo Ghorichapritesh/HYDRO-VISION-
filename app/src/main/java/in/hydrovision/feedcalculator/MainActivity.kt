@@ -828,7 +828,7 @@ private fun HvDesignStudioScreen(
         ExposedDropdownMenuBox(expanded=shapeMenu,onExpandedChange={shapeMenu=!shapeMenu}) {
             OutlinedTextField(value=shape,onValueChange={},readOnly=true,label={Text("Component type")},modifier=Modifier.menuAnchor().fillMaxWidth())
             ExposedDropdownMenu(expanded=shapeMenu,onDismissRequest={shapeMenu=false}) {
-                listOf("Solid Cylinder","Hollow Tube","Rectangular Block").forEach { item -> DropdownMenuItem(text={Text(item)},onClick={onShape.also { shapeMenu=false }.let { { onShape(item); shapeMenu=false } }) }
+                listOf("Solid Cylinder","Hollow Tube","Rectangular Block").forEach { item -> DropdownMenuItem(text={Text(item)},onClick={ onShape(item); shapeMenu=false }) }
             }
         }
         if (shape=="Rectangular Block") {
