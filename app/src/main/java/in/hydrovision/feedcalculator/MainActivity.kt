@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,7 +91,8 @@ private fun HydroVisionApp() {
     var resultRpm by remember { mutableIntStateOf(0) }
     var resultFeed by remember { mutableDoubleStateOf(0.0) }
     var hasCalculated by remember { mutableStateOf(false) }
-    val toolDb = remember { HvToolLibraryDb(this) }
+    val appContext = LocalContext.current
+    val toolDb = remember { HvToolLibraryDb(appContext) }
     var toolName by remember { mutableStateOf("") }
     var savedTools by remember { mutableStateOf(toolDb.list(operation)) }
     var showToolLibrary by remember { mutableStateOf(false) }
