@@ -5,6 +5,9 @@ import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.provider.OpenableColumns
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -115,6 +118,15 @@ private fun HydroVisionApp() {
     var machineLimit by remember { mutableStateOf("8000") }
     var fixedRpm by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("Dashboard") }
+    var designSourceUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var designSourceName by remember { mutableStateOf("") }
+    val designFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { appContext.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            designSourceUri = uri
+            designSourceName = appContext.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "Selected drawing"
+        }
+    }
     var resultRpm by remember { mutableIntStateOf(0) }
     var resultFeed by remember { mutableDoubleStateOf(0.0) }
     var hasCalculated by remember { mutableStateOf(false) }
@@ -245,10 +257,13 @@ private fun HydroVisionApp() {
                         SectionHeader("PLANNED MODULES", "Included in the suite roadmap; not active yet")
                         listOf(
                             Triple("Hydraulic Engineering", "Cylinder, pump, flow and pressure calculations", Icons.Default.Speed),
-                            Triple("Design Tools", "Mechanical design and sizing utilities", Icons.Default.Tune),
+                            Triple("Design Tools", "HV AI Design Studio • drawing to CAD workflow", Icons.Default.Tune),
                             Triple("Workshop Management", "Setup sheets, inspection and production", Icons.Default.Build)
-                        ).forEach { (name, description, icon) -> DashboardModuleCard(name, description, "COMING SOON", icon) {} }
+                        ).forEach { (name, description, icon) -> DashboardModuleCard(name, description, if (name == "Design Tools") "OPEN" else "COMING SOON", icon) { if (name == "Design Tools") selectedTab = "Design Studio" } }
                         DashboardModuleCard("Settings", "Machine defaults and app preferences", "OPEN", Icons.Default.Settings) { selectedTab = "Settings" }
+                    }
+                    "Design Studio" -> {
+                        HvDesignStudioScreen(sourceName = designSourceName, onPickDrawing = { designFilePicker.launch(arrayOf("application/pdf", "image/*")) }, onClear = { designSourceUri = null; designSourceName = "" })
                     }
                     "Feed Rate" -> {
                         PageHeading("FEED RATE CALCULATOR", "Calculate • Optimize • Machine Better", "HV / 01")
@@ -704,4 +719,47 @@ private fun ResultRow(label: String, value: String) {
         Text(label, color = HvMuted, style = MaterialTheme.typography.bodyMedium)
         Text(value, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
     }
+}
+
+@Composable
+private fun HvDesignStudioScreen(sourceName: String, onPickDrawing: () -> Unit, onClear: () -> Unit) {
+    PageHeading("HV AI DESIGN STUDIO", "Drawing intake • CAD preparation • engineering output", "HV / DESIGN")
+    Panel {
+        SectionHeader("01  UPLOAD SOURCE DRAWING", "Select a drawing photo, scan or PDF")
+        Surface(color = Color(0xFF0A1119), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, HvLine)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Default.Build, contentDescription = "Drawing upload", tint = HvMuted, modifier = Modifier.size(38.dp))
+                Text(if (sourceName.isBlank()) "No drawing selected" else sourceName, color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Supported: PDF, JPG, PNG and scanned images", color = HvMuted, style = MaterialTheme.typography.bodySmall)
+                Button(onClick = onPickDrawing, colors = ButtonDefaults.buttonColors(containerColor = HvRed), modifier = Modifier.fillMaxWidth()) { Text("SELECT DRAWING FILE") }
+                if (sourceName.isNotBlank()) TextButton(onClick = onClear) { Text("REMOVE FILE", color = HvRed) }
+            }
+        }
+    }
+    SectionHeader("02  DRAWING ANALYSIS", "Planned AI extraction fields")
+    Panel {
+        listOf("Overall dimensions and units", "Orthographic / section views", "Hole, thread and radius details", "Material, finish and tolerances", "Missing or unclear dimensions").forEach { item ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                Icon(Icons.Default.Tune, contentDescription = null, tint = HvMuted, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(item, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Text("AI analysis and dimension verification engine will be connected in the next implementation stage.", color = HvMuted, style = MaterialTheme.typography.bodySmall)
+    }
+    SectionHeader("03  OUTPUT CONFIGURATION", "HYDRO VISION engineering standard")
+    Panel {
+        Text("3D MODEL", color = HvRed, fontWeight = FontWeight.ExtraBold)
+        Text("STEP  •  STL  •  SolidWorks-compatible export", color = Color.White)
+        Spacer(Modifier.height(8.dp))
+        Text("2D ENGINEERING DRAWING", color = HvRed, fontWeight = FontWeight.ExtraBold)
+        Text("PDF  •  DXF  •  DWG", color = Color.White)
+        Spacer(Modifier.height(8.dp))
+        Text("TITLE BLOCK", color = HvRed, fontWeight = FontWeight.ExtraBold)
+        Text("New professional HYDRO VISION drawing format", color = Color.White)
+    }
+    Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(disabledContainerColor = Color(0xFF29323B))) {
+        Text(if (sourceName.isBlank()) "UPLOAD A DRAWING TO CONTINUE" else "AI ANALYSIS ENGINE — COMING NEXT")
+    }
+    Text("A photo or PDF alone cannot guarantee hidden geometry or unreadable dimensions. Final CAD output needs dimension checks before manufacturing.", color = HvMuted, style = MaterialTheme.typography.bodySmall)
 }
