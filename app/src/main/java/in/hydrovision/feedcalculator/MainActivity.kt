@@ -55,11 +55,12 @@ class MainActivity : ComponentActivity() {
 private fun HydroVisionApp() {
     var operation by remember { mutableStateOf("VMC Milling") }
     var material by remember { mutableStateOf("MS (Mild Steel)") }
-    var diameter by remember { mutableStateOf("50") }
-    var vc by remember { mutableStateOf("160") }
-    var teeth by remember { mutableStateOf("3") }
-    var feedInput by remember { mutableStateOf("0.10") }
+    var diameter by remember { mutableStateOf("") }
+    var vc by remember { mutableStateOf("") }
+    var teeth by remember { mutableStateOf("") }
+    var feedInput by remember { mutableStateOf("") }
     var machineLimit by remember { mutableStateOf("8000") }
+    var fixedRpm by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("Feed Rate") }
     var resultRpm by remember { mutableIntStateOf(0) }
     var resultFeed by remember { mutableDoubleStateOf(0.0) }
@@ -87,18 +88,28 @@ private fun HydroVisionApp() {
     val isMetric = unitSystem == "Metric (mm)"
     val d = diameter.toDoubleOrNull() ?: 0.0
     val z = teeth.toIntOrNull() ?: 0
-    val v = vc.toDoubleOrNull() ?: 0.0
+    val enteredVc = vc.toDoubleOrNull() ?: 0.0
     val fpu = feedInput.toDoubleOrNull() ?: 0.0
+    val enteredRpm = fixedRpm.toDoubleOrNull() ?: 0.0
     val limit = machineLimit.toIntOrNull() ?: 8000
-    val calculatedRpm = if (d > 0 && v > 0) {
-        if (isMetric) (1000.0 * v / (PI * d)).roundToInt()
-        else (3.82 * v / d).roundToInt()
+    val rpmFromSpeed = if (d > 0 && enteredVc > 0) {
+        if (isMetric) (1000.0 * enteredVc / (PI * d)).roundToInt()
+        else (3.82 * enteredVc / d).roundToInt()
     } else 0
-    val currentRpm = calculatedRpm.coerceAtMost(limit.coerceAtLeast(0))
-    val currentFeed = if (operation == "VMC Milling") currentRpm * z * fpu else currentRpm * fpu
+    val rawRpm = if (enteredRpm > 0) enteredRpm.roundToInt() else rpmFromSpeed
+    val currentRpm = if (rawRpm > 0) rawRpm.coerceAtMost(limit.coerceAtLeast(0)) else 0
+    val effectiveVc = if (enteredVc > 0) enteredVc else if (currentRpm > 0 && d > 0) {
+        if (isMetric) PI * d * currentRpm / 1000.0 else d * currentRpm / 3.82
+    } else 0.0
+    val currentFeed = if (currentRpm > 0 && fpu > 0 && (operation != "VMC Milling" || z > 0)) {
+        if (operation == "VMC Milling") currentRpm * z * fpu else currentRpm * fpu
+    } else 0.0
     val lengthUnit = if (isMetric) "mm" else "in"
     val speedUnit = if (isMetric) "m/min" else "SFM"
     val feedUnit = if (isMetric) "mm/min" else "IPM"
+    val canCalculate = currentRpm > 0 || (d > 0 && effectiveVc > 0)
+    val rpmDisplay = if (currentRpm > 0) "$currentRpm RPM" else "—"
+    val feedDisplay = if (currentFeed > 0) "%.2f %s".format(currentFeed, feedUnit) else "Need RPM + feed data"
 
     MaterialTheme(colorScheme = darkColorScheme(primary = HvRed, onPrimary = Color.White, background = HvBlack, surface = HvPanel, onSurface = Color.White, secondary = Color(0xFFBFC4CB))) {
         Scaffold(containerColor = HvBlack, topBar = {
@@ -168,27 +179,24 @@ private fun HydroVisionApp() {
                                 }
                             }
                         }
-                        SectionHeader("INPUT PARAMETERS", "Set your cutting data")
+                        SectionHeader("INPUT PARAMETERS", "Enter any known cutting data; leave unknown values blank")
                         Panel {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                     HvField("Material", material) { material = it; hasCalculated = false }
-                                    HvField(if (operation == "VMC Milling") "Cutter diameter ($lengthUnit)" else "Workpiece diameter ($lengthUnit)", diameter) { diameter = it; hasCalculated = false }
-                                    if (operation == "VMC Milling") {
-                                        HvField("Flutes / inserts (Z)", teeth) { teeth = it; hasCalculated = false }
-                                        HvField("Feed per tooth ($lengthUnit/tooth)", feedInput) { feedInput = it; hasCalculated = false }
-                                    } else {
-                                        HvField("Feed per revolution ($lengthUnit/rev)", feedInput) { feedInput = it; hasCalculated = false }
-                                    }
+                                    HvField(if (operation == "VMC Milling") "Cutter diameter ($lengthUnit) • optional" else "Workpiece diameter ($lengthUnit) • optional", diameter) { diameter = it; hasCalculated = false }
+                                    HvField("Fixed spindle RPM • optional", fixedRpm) { fixedRpm = it; hasCalculated = false }
+                                    if (operation == "VMC Milling") HvField("Flutes / inserts Z • optional", teeth) { teeth = it; hasCalculated = false }
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    HvField("Cutting speed ($speedUnit)", vc) { vc = it; hasCalculated = false }
-                                    HvField("Machine maximum RPM", machineLimit) { machineLimit = it; hasCalculated = false }
+                                    HvField("Cutting speed $speedUnit • optional", vc) { vc = it; hasCalculated = false }
+                                    HvField(if (operation == "VMC Milling") "Feed per tooth ($lengthUnit) • optional" else "Feed per rev ($lengthUnit) • optional", feedInput) { feedInput = it; hasCalculated = false }
+                                    HvField("Machine maximum RPM • optional", machineLimit) { machineLimit = it; hasCalculated = false }
                                     Surface(color = Color(0xFF0A1119), shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, HvLine)) {
                                         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text("CALCULATED RPM", color = HvMuted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                            Text("$currentRpm", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                                            Text("Feed %.2f $feedUnit".format(currentFeed), color = HvRed, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                                            Text("LIVE RESULT", color = HvMuted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                            Text(rpmDisplay, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                                            Text(feedDisplay, color = HvRed, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -198,7 +206,7 @@ private fun HydroVisionApp() {
                                 resultRpm = currentRpm
                                 resultFeed = currentFeed
                                 hasCalculated = true
-                            }, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB51F2B))) {
+                            }, enabled = canCalculate, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB51F2B))) {
                                 Icon(Icons.Default.Calculate, null)
                                 Spacer(Modifier.width(10.dp))
                                 Text("CALCULATE", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp, fontSize = 17.sp)
