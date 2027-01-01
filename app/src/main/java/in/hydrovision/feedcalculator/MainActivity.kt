@@ -216,13 +216,24 @@ private fun HydroVisionApp() {
                         }
                         SectionHeader("CALCULATION RESULTS", if (hasCalculated) "Calculated result" else "Press CALCULATE to update result")
                         Panel {
-                            ResultRow("Spindle speed", "${if (hasCalculated) resultRpm else currentRpm} RPM")
-                            HorizontalDivider(color = HvLine)
-                            ResultRow("Feed rate", "%.2f %s".format(if (hasCalculated) resultFeed else currentFeed, feedUnit))
-                            HorizontalDivider(color = HvLine)
-                            ResultRow(if (operation == "VMC Milling") "Feed per tooth" else "Feed per revolution", "$fpu $lengthUnit/${if (operation == "VMC Milling") "tooth" else "rev"}")
-                            HorizontalDivider(color = HvLine)
-                            ResultRow("Cutting speed", if (effectiveVc > 0) "%.1f %s".format(effectiveVc, speedUnit) else "Not entered")
+                            val shownRpm = if (hasCalculated) resultRpm else currentRpm
+                            val shownFeed = if (hasCalculated) resultFeed else currentFeed
+                            val rpmWasCalculated = fixedRpm.toDoubleOrNull()?.let { it <= 0.0 } ?: true
+                            val vcWasCalculated = vc.toDoubleOrNull()?.let { it <= 0.0 } ?: true
+                            if (rpmWasCalculated && shownRpm > 0) {
+                                ResultRow("Calculated spindle speed", "$shownRpm RPM")
+                            }
+                            if (rpmWasCalculated && shownRpm > 0 && shownFeed > 0) HorizontalDivider(color = HvLine)
+                            if (shownFeed > 0) {
+                                ResultRow("Calculated feed rate", "%.2f %s".format(shownFeed, feedUnit))
+                            }
+                            if (vcWasCalculated && effectiveVc > 0) {
+                                if ((rpmWasCalculated && shownRpm > 0) || shownFeed > 0) HorizontalDivider(color = HvLine)
+                                ResultRow("Calculated cutting speed", "%.1f %s".format(effectiveVc, speedUnit))
+                            }
+                            if (!(rpmWasCalculated && shownRpm > 0) && shownFeed <= 0 && !(vcWasCalculated && effectiveVc > 0)) {
+                                Text("No calculated output available. Enter enough input data.", color = HvMuted, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                         Text("NOTE  RPM is calculated from cutting speed and diameter, then limited by machine maximum RPM. Verify tool-maker data, workholding, rigidity, coolant and machine limits before machining.", color = Color(0xFFFFC66D), style = MaterialTheme.typography.bodySmall)
                     }
