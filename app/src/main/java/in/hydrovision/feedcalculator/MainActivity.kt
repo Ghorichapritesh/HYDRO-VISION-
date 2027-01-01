@@ -20,6 +20,9 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material3.*
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
@@ -198,7 +201,12 @@ private fun HydroVisionApp() {
                     val active = (item == "Calculator" && selectedTab == "Feed Rate") || (item == "Charts" && selectedTab == "G-Code") || (item == "Tool Library" && selectedTab == "Tool Library")
                     Surface(onClick = { selectedTab = target }, color = if (active) Color(0xFF35262D) else Color.Transparent, shape = RoundedCornerShape(12.dp)) {
                         Column(Modifier.width(82.dp).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(listOf("⌂", "▦", "▤", "▥")[index], color = if (active) Color(0xFFD17A80) else HvMuted, fontSize = 20.sp)
+                            Icon(when (item) {
+                                "Home" -> Icons.Default.Home
+                                "Calculator" -> Icons.Default.Calculate
+                                "Tool Library" -> Icons.Default.Build
+                                else -> Icons.Default.BarChart
+                            }, contentDescription = item, tint = if (active) Color(0xFFD17A80) else HvMuted, modifier = Modifier.size(21.dp))
                             Text(item, color = if (active) Color(0xFFD17A80) else HvMuted, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                         }
                     }
@@ -336,7 +344,7 @@ private fun HydroVisionApp() {
                                             OutlinedButton(onClick = {
                                                 editingTool = tool; editName = tool.name; editMaterial = tool.material; editDiameter = tool.diameter; editVc = tool.vc; editTeeth = tool.teeth; editFeed = tool.feed; editMaxRpm = tool.maxRpm
                                             }, modifier = Modifier.weight(0.7f)) { Text("EDIT") }
-                                            IconButton(onClick = { toolDb.delete(libraryOperation, tool.id); savedTools = toolDb.list(libraryOperation) }) { Icon(Icons.Default.Tune, contentDescription = "Delete tool", tint = HvRed) }
+                                            IconButton(onClick = { toolDb.delete(libraryOperation, tool.id); savedTools = toolDb.list(libraryOperation) }) { Icon(Icons.Default.Delete, contentDescription = "Delete tool", tint = HvRed) }
                                         }
                                     }
                                 }
