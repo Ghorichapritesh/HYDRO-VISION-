@@ -94,7 +94,7 @@ private fun HydroVisionApp() {
     var feedInput by remember { mutableStateOf("") }
     var machineLimit by remember { mutableStateOf("8000") }
     var fixedRpm by remember { mutableStateOf("") }
-    var selectedTab by remember { mutableStateOf("Feed Rate") }
+    var selectedTab by remember { mutableStateOf("Dashboard") }
     var resultRpm by remember { mutableIntStateOf(0) }
     var resultFeed by remember { mutableDoubleStateOf(0.0) }
     var hasCalculated by remember { mutableStateOf(false) }
@@ -161,51 +161,43 @@ private fun HydroVisionApp() {
 
     MaterialTheme(colorScheme = darkColorScheme(primary = HvRed, onPrimary = Color.White, background = HvBlack, surface = HvPanel, onSurface = Color.White, secondary = Color(0xFFBFC4CB))) {
         Scaffold(containerColor = HvBlack, topBar = {
-            Column(Modifier.fillMaxWidth().background(HvBlack).statusBarsPadding()) {
-                Row(Modifier.fillMaxWidth().background(Color(0xFF101923)).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HvLogoMark()
-                    Spacer(Modifier.width(11.dp))
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("HYDRO ", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, letterSpacing = 0.3.sp)
-                            Text("VISION", color = HvRed, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, letterSpacing = 0.3.sp)
-                        }
-                        Text("PRECISION ENGINEERING", color = HvMuted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.7.sp)
+            Row(Modifier.fillMaxWidth().background(Color(0xFF101923)).statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                HvLogoMark()
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("HYDRO ", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, letterSpacing = 0.3.sp)
+                        Text("VISION", color = HvRed, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, letterSpacing = 0.3.sp)
                     }
-                    IconButton(onClick = { selectedTab = "Settings" }) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color.White) }
+                    Text("PRECISION ENGINEERING", color = HvMuted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.7.sp)
                 }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("Feed Rate", "Tool Library", "G-Code", "Tap & Clearance", "Settings").forEach { tab ->
-                        val tabIcon = when (tab) {
-                            "Feed Rate" -> Icons.Default.Calculate
-                            "Tool Library" -> Icons.Default.Build
-                            "G-Code" -> Icons.Default.Code
-                            "Tap & Clearance" -> Icons.Default.Tune
-                            else -> Icons.Default.Settings
-                        }
-                        Surface(onClick = { selectedTab = tab }, color = if (selectedTab == tab) Color(0xFF7E1E28) else Color(0xFF17232E), shape = RoundedCornerShape(13.dp), border = BorderStroke(1.5.dp, if (selectedTab == tab) Color(0xFFE34A55) else HvLine)) {
-                            Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(tabIcon, null, tint = Color.White, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(7.dp))
-                                Text(tab, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-                HorizontalDivider(color = HvLine)
+                IconButton(onClick = { selectedTab = "Settings" }) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color.White) }
             }
         }, bottomBar = {
-            Row(Modifier.fillMaxWidth().background(Color(0xFF101923)).navigationBarsPadding().padding(horizontal = 4.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                listOf("Home", "Calculator", "Tool Library", "Charts").forEachIndexed { index, item ->
-                    val target = when (item) { "Charts" -> "G-Code"; "Tool Library" -> "Tool Library"; else -> "Feed Rate" }
-                    val active = (item == "Calculator" && selectedTab == "Feed Rate") || (item == "Charts" && selectedTab == "G-Code") || (item == "Tool Library" && selectedTab == "Tool Library")
+            Row(Modifier.fillMaxWidth().background(Color(0xFF101923)).navigationBarsPadding().padding(horizontal = 2.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                listOf("Home", "Calculate", "Tools", "Reference", "More").forEach { item ->
+                    val target = when (item) {
+                        "Home" -> "Dashboard"
+                        "Calculate" -> "Feed Rate"
+                        "Tools" -> "Tool Library"
+                        "Reference" -> "Tap & Clearance"
+                        else -> "More"
+                    }
+                    val active = when (item) {
+                        "Home" -> selectedTab == "Dashboard"
+                        "Calculate" -> selectedTab == "Feed Rate"
+                        "Tools" -> selectedTab == "Tool Library"
+                        "Reference" -> selectedTab == "Tap & Clearance"
+                        else -> selectedTab in listOf("More", "G-Code", "Settings")
+                    }
                     Surface(onClick = { selectedTab = target }, color = if (active) Color(0xFF35262D) else Color.Transparent, shape = RoundedCornerShape(12.dp)) {
-                        Column(Modifier.width(82.dp).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.width(70.dp).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(when (item) {
                                 "Home" -> Icons.Default.Home
-                                "Calculator" -> Icons.Default.Calculate
-                                "Tool Library" -> Icons.Default.Build
-                                else -> Icons.Default.BarChart
+                                "Calculate" -> Icons.Default.Calculate
+                                "Tools" -> Icons.Default.Build
+                                "Reference" -> Icons.Default.BarChart
+                                else -> Icons.Default.Code
                             }, contentDescription = item, tint = if (active) Color(0xFFD17A80) else HvMuted, modifier = Modifier.size(21.dp))
                             Text(item, color = if (active) Color(0xFFD17A80) else HvMuted, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                         }
@@ -215,6 +207,28 @@ private fun HydroVisionApp() {
         }) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (selectedTab) {
+                    "Dashboard" -> {
+                        DashboardScreen(
+                            onCalculate = { selectedTab = "Feed Rate" },
+                            onTools = { selectedTab = "Tool Library" },
+                            onReference = { selectedTab = "Tap & Clearance" },
+                            onCnc = { selectedTab = "G-Code" },
+                            onMore = { selectedTab = "More" }
+                        )
+                    }
+                    "More" -> {
+                        PageHeading("ENGINEERING SUITE", "All HYDRO VISION modules", "HV / 00")
+                        SectionHeader("AVAILABLE MODULES", "Open a working module")
+                        DashboardModuleCard("CNC Programming", "G-code templates and programming tools", "OPEN", Icons.Default.Code) { selectedTab = "G-Code" }
+                        DashboardModuleCard("Engineering Charts", "Thread, tap and machining references", "OPEN", Icons.Default.BarChart) { selectedTab = "Tap & Clearance" }
+                        SectionHeader("PLANNED MODULES", "Included in the suite roadmap; not active yet")
+                        listOf(
+                            Triple("Hydraulic Engineering", "Cylinder, pump, flow and pressure calculations", Icons.Default.Speed),
+                            Triple("Design Tools", "Mechanical design and sizing utilities", Icons.Default.Tune),
+                            Triple("Workshop Management", "Setup sheets, inspection and production", Icons.Default.Build)
+                        ).forEach { (name, description, icon) -> DashboardModuleCard(name, description, "COMING SOON", icon) {} }
+                        DashboardModuleCard("Settings", "Machine defaults and app preferences", "OPEN", Icons.Default.Settings) { selectedTab = "Settings" }
+                    }
                     "Feed Rate" -> {
                         PageHeading("FEED RATE CALCULATOR", "Calculate • Optimize • Machine Better", "HV / 01")
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -489,6 +503,81 @@ M30"""
                 }
                 Spacer(Modifier.height(4.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun DashboardScreen(
+    onCalculate: () -> Unit,
+    onTools: () -> Unit,
+    onReference: () -> Unit,
+    onCnc: () -> Unit,
+    onMore: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("ENGINEERING WORKSPACE", color = HvRed, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+            Text("Welcome to HYDRO VISION", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Precision tools for your workshop.", color = HvMuted, style = MaterialTheme.typography.bodyMedium)
+        }
+        SectionHeader("QUICK ACCESS", "Jump back into your daily engineering tasks")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DashboardModuleCard("Feed Calculator", "RPM, feed and cutting speed", "OPEN", Icons.Default.Calculate, Modifier.weight(1f), onCalculate)
+            DashboardModuleCard("Tool Library", "Saved VMC and CNC tools", "OPEN", Icons.Default.Build, Modifier.weight(1f), onTools)
+        }
+        SectionHeader("ENGINEERING MODULES", "Your connected engineering workspace")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DashboardModuleCard("Machining", "Cutting data and machining", "OPEN", Icons.Default.Speed, Modifier.weight(1f), onCalculate)
+            DashboardModuleCard("Reference Charts", "Thread and drill references", "OPEN", Icons.Default.BarChart, Modifier.weight(1f), onReference)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DashboardModuleCard("CNC Programming", "G-code templates", "OPEN", Icons.Default.Code, Modifier.weight(1f), onCnc)
+            DashboardModuleCard("More Modules", "Explore the full suite", "VIEW", Icons.Default.Tune, Modifier.weight(1f), onMore)
+        }
+        Surface(color = Color(0xFF111923), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, HvLine)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Settings, contentDescription = null, tint = HvRed, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("OFFLINE ENGINEERING SUITE", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Your tools and saved tool data stay on this device.", color = HvMuted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DashboardModuleCard(
+    title: String,
+    description: String,
+    status: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 142.dp),
+        color = Color.Transparent,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.2.dp, HvLine),
+        shadowElevation = 4.dp
+    ) {
+        Column(
+            Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF1B2936), Color(0xFF0D141D)))).padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = Color(0xFF321820), shape = RoundedCornerShape(11.dp)) {
+                    Icon(icon, contentDescription = title, tint = HvRed, modifier = Modifier.padding(9.dp).size(24.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                Text(status, color = if (status == "COMING SOON") HvMuted else HvRed, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            Text(description, color = HvMuted, style = MaterialTheme.typography.bodySmall, minLines = 2)
         }
     }
 }
