@@ -806,6 +806,7 @@ private fun HvCadPreview(mesh: HvCadMesh) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HvDesignStudioScreen(
     sourceName: String, onPickDrawing: () -> Unit, onClear: () -> Unit,
