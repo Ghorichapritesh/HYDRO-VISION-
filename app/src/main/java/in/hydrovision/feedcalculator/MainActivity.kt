@@ -210,13 +210,13 @@ private fun HydroVisionApp() {
                         Panel {
                             ResultRow("Spindle speed", "${if (hasCalculated) resultRpm else currentRpm} RPM")
                             HorizontalDivider(color = HvLine)
-                            ResultRow("Feed rate", "%.1f mm/min".format(if (hasCalculated) resultFeed else currentFeed))
+                            ResultRow("Feed rate", "%.2f %s".format(if (hasCalculated) resultFeed else currentFeed, feedUnit))
                             HorizontalDivider(color = HvLine)
-                            ResultRow(if (operation == "VMC Milling") "Feed per tooth" else "Feed per revolution", "$fpu mm/${if (operation == "VMC Milling") "tooth" else "rev"}")
+                            ResultRow(if (operation == "VMC Milling") "Feed per tooth" else "Feed per revolution", "$fpu $lengthUnit/${if (operation == "VMC Milling") "tooth" else "rev"}")
                             HorizontalDivider(color = HvLine)
-                            ResultRow("Cutting speed", "%.1f m/min".format(v))
+                            ResultRow("Cutting speed", "%.1f %s".format(v, speedUnit))
                         }
-                        Text("NOTE  Automatic values are starting estimates. Verify tool-maker data, workholding, rigidity, coolant and machine limits before machining.", color = Color(0xFFFFC66D), style = MaterialTheme.typography.bodySmall)
+                        Text("NOTE  RPM is calculated from cutting speed and diameter, then limited by machine maximum RPM. Verify tool-maker data, workholding, rigidity, coolant and machine limits before machining.", color = Color(0xFFFFC66D), style = MaterialTheme.typography.bodySmall)
                     }
                     "Tool Data" -> {
                         PageHeading("TOOL DATA CALCULATOR", "Milling tool speed and feed", "HV / 02")
@@ -320,10 +320,8 @@ M30"""
                         PageHeading("SETTINGS", "Machine defaults and display", "HV / 05")
                         Panel {
                             HvField("Default machine maximum RPM", defaultMaxRpm) { defaultMaxRpm = it }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("Metric units (mm, m/min)", color = Color.White)
-                                Switch(checked = showMetric, onCheckedChange = { showMetric = it })
-                            }
+                            ResultRow("Feed calculator standard", unitSystem)
+                            Text("Metric: mm, m/min, mm/min. Inch: in, SFM, IPM.", color = HvMuted, style = MaterialTheme.typography.bodySmall)
                             Button(onClick = { machineLimit = defaultMaxRpm; hasCalculated = false }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = HvRed)) { Text("APPLY DEFAULT RPM TO FEED CALCULATOR") }
                             Text("App version 1.1 • HYDRO VISION • Offline calculator", color = HvMuted, style = MaterialTheme.typography.bodySmall)
                             Text("Settings are local to this app session in this build. Machine values must be checked against the actual machine specification.", color = Color(0xFFFFC66D), style = MaterialTheme.typography.bodySmall)
