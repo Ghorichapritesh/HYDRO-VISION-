@@ -222,7 +222,7 @@ private fun HydroVisionApp() {
                             HorizontalDivider(color = HvLine)
                             ResultRow(if (operation == "VMC Milling") "Feed per tooth" else "Feed per revolution", "$fpu $lengthUnit/${if (operation == "VMC Milling") "tooth" else "rev"}")
                             HorizontalDivider(color = HvLine)
-                            ResultRow("Cutting speed", "%.1f %s".format(v, speedUnit))
+                            ResultRow("Cutting speed", if (effectiveVc > 0) "%.1f %s".format(effectiveVc, speedUnit) else "Not entered")
                         }
                         Text("NOTE  RPM is calculated from cutting speed and diameter, then limited by machine maximum RPM. Verify tool-maker data, workholding, rigidity, coolant and machine limits before machining.", color = Color(0xFFFFC66D), style = MaterialTheme.typography.bodySmall)
                     }
